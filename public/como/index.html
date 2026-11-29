@@ -473,7 +473,7 @@ footer a{color:inherit}
    Horarios: se cargan en hora de ITALIA (CET +01:00 hasta el 28/3/2027,
    después CEST +02:00) y la página calcula la hora argentina sola.
    ===================================================================== */
-var UPDATED = "2026-11-28";
+var UPDATED = "2026-11-29";
 var ME = "como";
 
 // [nombre, nombre corto, opciones]. El escudo es escudos/<clave>.png (sin escudo: nocrest)
@@ -491,7 +491,7 @@ var TEAMS = {
 
 /* Agenda. t = torneo · time = hora de Italia · state: ok | tbc | if */
 var FIXTURES = [
-  { t:"seriea", date:"2026-11-29", time:"15:00", stage:"Fecha 13", rivals:["juventus"], home:true, venue:"Stadio Sinigaglia", state:"ok" },
+  { t:"seriea", date:"2026-11-29", time:"20:45", stage:"Fecha 13", rivals:["juventus"], home:true, venue:"Stadio Sinigaglia", state:"ok" },
   { t:"coppa",  date:"2026-12-02", time:"21:00", stage:"Octavos", rivals:["cremonese"], home:true, venue:"Stadio Sinigaglia", state:"ok" },
   { t:"seriea", date:"2026-12-05", time:"15:00", stage:"Fecha 14", rivals:["monza"], home:false, venue:"Stadio Brianteo, Monza", state:"ok" },
   { t:"ucl",    date:"2026-12-09", time:"18:45", stage:"Fase liga · fecha 6", rivals:["betis"], home:false, venue:"Estadio La Cartuja, Sevilla", state:"ok" },
@@ -510,7 +510,7 @@ var FIXTURES = [
 
 /* Serie A: lo que queda (time null = la Liga todavía no lo fijó) */
 var SERIEA_LEFT = [
-  ["2026-11-29","15:00","juventus",1],["2026-12-05","15:00","monza",0],["2026-12-12","20:45","bologna",1],["2026-12-19","18:00","milan",0],
+  ["2026-11-29","20:45","juventus",1],["2026-12-05","15:00","monza",0],["2026-12-12","20:45","bologna",1],["2026-12-19","18:00","milan",0],
   ["2027-01-03","15:00","lecce",1],["2027-01-06","18:00","atalanta",0],["2027-01-10","12:30","lazio",1],["2027-01-16",null,"cagliari",0],
   ["2027-01-23",null,"napoli",1],["2027-01-30",null,"sassuolo",0],["2027-02-06",null,"monza",1],["2027-02-13",null,"bologna",0],
   ["2027-02-20",null,"torino",1],["2027-02-27",null,"milan",1],["2027-03-06",null,"lecce",0],["2027-03-13",null,"udinese",1],
