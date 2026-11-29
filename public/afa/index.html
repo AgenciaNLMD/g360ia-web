@@ -382,6 +382,16 @@ footer a{color:inherit}
 .nav-frame iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0}
 .nav-frame .nav-start{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted)}
 .nav-frame .nav-start button{margin-top:12px;background:var(--azul);color:#fff;border:0;border-radius:99px;padding:10px 20px;font-weight:700;cursor:pointer}
+.nav-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.nav-card{display:flex;align-items:center;gap:10px;padding:12px;text-align:left;cursor:pointer;border:1px solid var(--border);background:var(--surface);border-radius:14px;box-shadow:var(--shadow)}
+.nav-card:hover{border-color:var(--azul-line)}
+.nav-card i{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:14px;color:#fff}
+.nav-card b{display:block;font-size:14px}
+.nav-card small{display:block;font-size:12px;color:var(--muted)}
+.nav-card.busy{opacity:.6}
+.nav-url{display:flex;gap:6px;margin-bottom:10px}
+.nav-url input{flex:1;min-width:0;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-2);border-radius:99px;padding:8px 14px}
+.nav-url button{font:inherit;font-weight:700;background:var(--azul);color:#fff;border:0;border-radius:99px;padding:8px 18px;cursor:pointer}
 [hidden]{display:none !important}
 </style>
 </head>
@@ -409,13 +419,19 @@ footer a{color:inherit}
   </div>
 
   <section id="v-nav" hidden>
-    <div class="sec-h"><div><h2>Navegador</h2><p>Chrome en el servidor de EE.UU.: todo lo que abras sale con IP de allá. Entrá con cualquier nombre y la clave.</p></div></div>
+    <div class="sec-h"><div><h2>Navegador</h2><p>Chrome en el servidor de EE.UU.: todo lo que abras sale con IP de allá. No guarda historial.</p></div></div>
+    <div class="nav-cards" id="navCards"></div>
+    <form class="nav-url" id="navUrl">
+      <input type="text" id="navUrlIn" placeholder="Escribí una dirección (ej. espn.com)" autocomplete="off" spellcheck="false" inputmode="url">
+      <button type="submit">Abrir</button>
+    </form>
     <div class="nav-bar">
       <button class="chip" id="navFull">Pantalla completa</button>
-      <a class="chip" href="/nav/" target="_blank" rel="noopener">Abrir en pestaña nueva</a>
+      <button class="chip" id="navNew">Abrir en pestaña nueva</button>
+      <button class="chip" id="navOut">Cambiar clave</button>
     </div>
     <div class="card nav-frame" id="navFrame">
-      <div class="nav-start"><div>El navegador se conecta cuando lo abrís.</div><button id="navGo">Abrir navegador</button></div>
+      <div class="nav-start"><div>Tocá una tarjeta y se abre acá.</div><button id="navGo">Ver navegador</button></div>
     </div>
   </section>
 
@@ -940,19 +956,74 @@ document.addEventListener("keydown", function(e){
 $("#mclose").onclick = closeT;
 if (location.hash && T[location.hash.slice(1)]) openT(location.hash.slice(1));
 
-/* pestañas: Boca / Navegador (el navegador remoto vive en /nav/, en el VPS de EE.UU.) */
+/* pestañas: Boca / Navegador (el navegador remoto vive en /nav/, en el VPS de EE.UU.;
+   /nav-open/ abre una URL en ese Chrome). Las tarjetas se editan en NAV_CARDS. */
+var NAV_CARDS = [
+  { t:"YouTube Boca", s:"Canal oficial", c:"#e62117", l:"YT", u:"https://www.youtube.com/@BocaJuniors/videos" },
+  { t:"ESPN", s:"espn.com/watch", c:"#c4001a", l:"E", u:"https://www.espn.com/watch/" },
+  { t:"Paramount+", s:"Libertadores", c:"#0064ff", l:"P+", u:"https://www.paramountplus.com/" },
+  { t:"Fanatiz", s:"Fútbol argentino", c:"#00a651", l:"F", u:"https://watch.fanatiz.com/" },
+  { t:"Google", s:"Buscar", c:"#4285f4", l:"G", u:"https://www.google.com/" }
+];
 (function(){
   var frame = $("#navFrame");
+  function pwd(force){
+    var p = null;
+    try { p = localStorage.getItem("nav-pwd"); } catch(e){}
+    if (!p || force) {
+      p = window.prompt("Clave del navegador");
+      if (!p) return null;
+      try { localStorage.setItem("nav-pwd", p); } catch(e){}
+    }
+    return p;
+  }
+  function forget(){ try { localStorage.removeItem("nav-pwd"); } catch(e){} }
+  function navSrc(){ var p = pwd(); return p ? "/nav/?usr=yo&pwd=" + encodeURIComponent(p) : null; }
   function load(){
-    if (frame.querySelector("iframe")) return;
+    if (frame.querySelector("iframe")) return true;
+    var src = navSrc(); if (!src) return false;
     var f = document.createElement("iframe");
-    f.src = "/nav/";
+    f.src = src;
     f.title = "Navegador";
     f.setAttribute("allow", "autoplay; fullscreen; clipboard-read; clipboard-write; microphone; camera");
     f.setAttribute("allowfullscreen", "");
     frame.innerHTML = "";
     frame.appendChild(f);
+    return true;
   }
+  function open(url, card){
+    var p = pwd(); if (!p) return;
+    if (card) card.className += " busy";
+    var x = new XMLHttpRequest();
+    x.open("POST", "/nav-open/");
+    x.setRequestHeader("Content-Type", "application/json");
+    x.onloadend = function(){
+      if (card) card.className = card.className.replace(/\s*busy\b/g, "");
+      if (x.status === 401) { forget(); alert("Clave incorrecta. Probá de nuevo."); return; }
+      if (x.status !== 204) { alert("No se pudo abrir (" + (x.status || "sin conexión") + ")."); return; }
+      load();
+      if (frame.scrollIntoView) frame.scrollIntoView({ behavior:"smooth", block:"start" });
+    };
+    x.send(JSON.stringify({ pwd:p, url:url }));
+  }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); }
+  $("#navCards").innerHTML = NAV_CARDS.map(function(c, i){
+    return '<button type="button" class="nav-card" data-i="' + i + '"><i style="background:' + c.c + '">' + esc(c.l) + '</i><span><b>' + esc(c.t) + '</b><small>' + esc(c.s) + '</small></span></button>';
+  }).join("");
+  $("#navCards").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest(".nav-card") : null;
+    if (b) open(NAV_CARDS[+b.getAttribute("data-i")].u, b);
+  });
+  $("#navUrl").onsubmit = function(e){
+    e.preventDefault();
+    var v = $("#navUrlIn").value.replace(/^\s+|\s+$/g, "");
+    if (!v) return;
+    if (!/^https?:\/\//i.test(v)) v = /\s/.test(v) || v.indexOf(".") < 0 ? "https://www.google.com/search?q=" + encodeURIComponent(v) : "https://" + v;
+    $("#navUrlIn").value = "";
+    open(v);
+  };
+  $("#navNew").onclick = function(){ var s = navSrc(); if (s) window.open(s, "_blank", "noopener"); };
+  $("#navOut").onclick = function(){ forget(); var f = frame.querySelector("iframe"); if (f) f.parentNode.removeChild(f); pwd(true); };
   function show(v){
     $("#v-boca").hidden = v !== "boca";
     $("#v-nav").hidden = v !== "nav";
