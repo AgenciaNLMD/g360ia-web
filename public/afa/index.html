@@ -373,6 +373,16 @@ footer a{color:inherit}
 .nodialog dialog{display:none;position:fixed;left:0;top:0;right:0;bottom:0;max-width:none;max-height:none;margin:0;z-index:50;background:rgba(3,8,20,.6)}
 .nodialog dialog.open{display:flex;align-items:flex-end;justify-content:center}
 .nodialog dialog .mbox{width:100%;max-width:1240px}
+/* ============ pestañas: Boca / Navegador ============ */
+.tabs{display:flex;gap:6px;margin:18px 0 0}
+.tabs .chip + .chip{margin-left:0}
+.nav-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.nav-bar .chip{text-decoration:none}
+.nav-frame{position:relative;height:calc(100vh - 140px);min-height:320px;overflow:hidden;padding:0}
+.nav-frame iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0}
+.nav-frame .nav-start{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted)}
+.nav-frame .nav-start button{margin-top:12px;background:var(--azul);color:#fff;border:0;border-radius:99px;padding:10px 20px;font-weight:700;cursor:pointer}
+[hidden]{display:none !important}
 </style>
 </head>
 <body>
@@ -393,6 +403,23 @@ footer a{color:inherit}
     </div>
   </div>
 
+  <div class="tabs" role="tablist">
+    <button class="chip" role="tab" data-view="boca" aria-pressed="true">Boca</button>
+    <button class="chip" role="tab" data-view="nav" aria-pressed="false">Navegador</button>
+  </div>
+
+  <section id="v-nav" hidden>
+    <div class="sec-h"><div><h2>Navegador</h2><p>Chrome en el servidor de EE.UU.: todo lo que abras sale con IP de allá. Entrá con cualquier nombre y la clave.</p></div></div>
+    <div class="nav-bar">
+      <button class="chip" id="navFull">Pantalla completa</button>
+      <a class="chip" href="/nav/" target="_blank" rel="noopener">Abrir en pestaña nueva</a>
+    </div>
+    <div class="card nav-frame" id="navFrame">
+      <div class="nav-start"><div>El navegador se conecta cuando lo abrís.</div><button id="navGo">Abrir navegador</button></div>
+    </div>
+  </section>
+
+  <div id="v-boca">
   <section>
     <div class="sec-h"><div><h2>Agenda</h2><p>Próximos partidos y los que se suman si Boca sigue ganando</p></div></div>
     <div class="agenda" id="agenda"></div>
@@ -425,6 +452,7 @@ footer a{color:inherit}
     </div>
     <div class="routes" id="routes"></div>
   </section>
+  </div>
 </div>
 
 <footer class="wrap">
@@ -771,7 +799,7 @@ var BOCA_IDS = ["sud","liga","clausura","copaar","lib27","recopa","trofeo","supi
   $("#filters").innerHTML = F.map(function(f,i){ return '<button type="button" class="chip" data-f="'+f[0]+'" aria-pressed="'+(i===0)+'">'+f[1]+'</button>'; }).join("");
   $("#filters").addEventListener("click", function(e){
     var b = e.target.closest(".chip"); if (!b) return;
-    $$(".chip").forEach(function(c){ c.setAttribute("aria-pressed", c === b); });
+    $$("#filters .chip").forEach(function(c){ c.setAttribute("aria-pressed", c === b); });
     $$(".tc").forEach(function(c){ c.hidden = b.dataset.f !== "all" && c.dataset.status !== b.dataset.f; });
   });
 })();
@@ -911,6 +939,38 @@ document.addEventListener("keydown", function(e){
 });
 $("#mclose").onclick = closeT;
 if (location.hash && T[location.hash.slice(1)]) openT(location.hash.slice(1));
+
+/* pestañas: Boca / Navegador (el navegador remoto vive en /nav/, en el VPS de EE.UU.) */
+(function(){
+  var frame = $("#navFrame");
+  function load(){
+    if (frame.querySelector("iframe")) return;
+    var f = document.createElement("iframe");
+    f.src = "/nav/";
+    f.title = "Navegador";
+    f.setAttribute("allow", "autoplay; fullscreen; clipboard-read; clipboard-write; microphone; camera");
+    f.setAttribute("allowfullscreen", "");
+    frame.innerHTML = "";
+    frame.appendChild(f);
+  }
+  function show(v){
+    $("#v-boca").hidden = v !== "boca";
+    $("#v-nav").hidden = v !== "nav";
+    $$(".tabs .chip").forEach(function(c){ c.setAttribute("aria-pressed", c.getAttribute("data-view") === v); });
+    try { history.replaceState(null, "", location.pathname + location.search + (v === "nav" ? "#nav" : "")); } catch(e){}
+  }
+  $(".tabs").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-view]") : null;
+    if (b) show(b.getAttribute("data-view"));
+  });
+  $("#navGo").onclick = load;
+  $("#navFull").onclick = function(){
+    load();
+    var el = frame, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rq) rq.call(el);
+  };
+  if (location.hash === "#nav") show("nav");
+})();
 
 /* tema */
 (function(){
