@@ -501,7 +501,7 @@ footer a{color:inherit}
 /* =====================================================================
    DATOS. Actualizá todo desde acá. Horarios de Argentina (UTC-3).
    ===================================================================== */
-var UPDATED = "2026-11-29";
+var UPDATED = "2026-11-30";
 
 // [nombre, nombre corto]. El escudo es escudos/<clave>.png
 var TEAMS = {
@@ -515,9 +515,8 @@ var TEAMS = {
 
 // Agenda. state: ok = confirmado · tbc = falta hora/sede · if = depende de que gane · qual = ya clasificado
 var FIXTURES = [
-  { t:"clausura", date:"2026-11-29", time:"20:30", stage:"Cuartos", rivals:["gimnasia-lp"], venue:"La Bombonera", state:"ok" },
   { t:"copaar",   date:"2026-12-02", time:"20:00", stage:"Final", rivals:["platense"], venue:"Madre de Ciudades · Santiago del Estero", state:"ok" },
-  { t:"clausura", date:"2026-12-05", dateTo:"2026-12-06", stage:"Semifinal", rivals:["rosario-central","barracas-central"], venue:"Cancha del mejor ubicado", state:"if", cond:"Si pasa cuartos" },
+  { t:"clausura", date:"2026-12-05", dateTo:"2026-12-06", stage:"Semifinal", rivals:["rosario-central"], venue:"Gigante de Arroyito, Rosario", state:"tbc", cond:"Día y hora a confirmar" },
   { t:"clausura", date:"2026-12-12", stage:"Final", rivals:["independiente","river"], venue:"La Plata · neutral", state:"if", cond:"Si pasa semis" },
   { t:"trofeo",   label:"A conf.", stage:"Partido único", rivals:["belgrano"], venue:"Cancha neutral", state:"if", cond:"Si gana el Clausura" },
   { t:"recopa",   label:"2027", stage:"Recopa", rivals:["palmeiras"], venue:"Fechas de CONMEBOL a confirmar", state:"qual", cond:"Ya clasificado" }
@@ -546,10 +545,10 @@ var BRACKET = {
       { date:"21/11 15:00", venue:"Norberto Tomaghello", a:["4A","defensa-y-justicia"], b:["5B","barracas-central"], sa:0, sb:1, w:"b" }
     ],
     qf: [
-      { date:"29/11 20:30", venue:"La Bombonera", a:["2A","boca"], b:["3B","gimnasia-lp"], boca:true },
-      { date:"29/11 17:00", venue:"Gigante de Arroyito", a:["1B","rosario-central"], b:["5B","barracas-central"] }
+      { date:"29/11 20:30", venue:"La Bombonera", a:["2A","boca"], b:["3B","gimnasia-lp"], sa:1, sb:0, w:"a", boca:true },
+      { date:"29/11 17:00", venue:"Gigante de Arroyito", a:["1B","rosario-central"], b:["5B","barracas-central"], sa:2, sb:2, pa:3, pb:2, w:"a" }
     ],
-    sf: { date:"5-6/12", a:{label:"Boca / Gimnasia", keys:["boca","gimnasia-lp"]}, b:{label:"Central / Barracas", keys:["rosario-central","barracas-central"]}, boca:true }
+    sf: { date:"5-6/12", venue:"Gigante de Arroyito", a:["2A","boca"], b:["1B","rosario-central"], boca:true }
   },
   final: { date:"Sáb 12/12", venue:"La Plata · neutral", a:{label:"Ganador semi 1", keys:[]}, b:{label:"Ganador semi 2", keys:[]}, boca:true }
 };
@@ -595,18 +594,19 @@ var T = {
   },
   clausura: {
     name:"Torneo Clausura 2026", short:"Clausura", img:"copas/apertura-clausura.png", status:"alive",
-    when:"Cuartos · dom 29/11 20:30 vs Gimnasia", vs:{keys:["gimnasia-lp"], text:"Cuartos vs Gimnasia (29/11)"},
+    when:"Semifinal · 5-6/12 en Rosario", vs:{keys:["rosario-central"], text:"Semi vs Rosario Central"},
     body: function(){ return ''+
       '<h5>Camino de Boca</h5><div class="path">'+
       '<div class="step">'+crest("independiente-rivadavia")+'<div><b>Octavos · ganado 2-0</b>vs Ind. Rivadavia · 25/11</div></div><span class="arrow">→</span>'+
-      '<div class="step now">'+crest("gimnasia-lp")+'<div><b>Cuartos · dom 29/11 20:30</b>Gimnasia LP · La Bombonera</div></div><span class="arrow">→</span>'+
-      '<div class="step">'+crests(["rosario-central","barracas-central"])+'<div><b>Semi · 5-6/12</b>Central o Barracas</div></div><span class="arrow">→</span>'+
+      '<div class="step">'+crest("gimnasia-lp")+'<div><b>Cuartos · ganado 1-0</b>vs Gimnasia LP · 29/11 (alargue)</div></div><span class="arrow">→</span>'+
+      '<div class="step now">'+crest("rosario-central")+'<div><b>Semi · 5-6/12</b>Rosario Central · Gigante de Arroyito</div></div><span class="arrow">→</span>'+
       '<div class="step">'+crests(["independiente","river"])+'<div><b>Final · sáb 12/12</b>Independiente o River · La Plata</div></div></div>'+
       '<h5>Cuadro completo</h5><div class="bracket-scroll"><div class="bracket">'+bracketHTML()+'</div></div>'+
       '<h5>Para tener en cuenta</h5><ul><li>Partido único en cada ronda: es local el mejor ubicado. Si empatan, penales. La final es en cancha neutral.</li>'+
-      '<li>Boca ganó 2-0 a Independiente Rivadavia (goles de Paredes de penal y Merentiel). Gimnasia le ganó 4-2 a Newell\'s en el alargue y es el rival de cuartos.</li>'+
+      '<li>Boca ganó 2-0 a Independiente Rivadavia (goles de Paredes de penal y Merentiel). En cuartos le ganó 1-0 a Gimnasia en el alargue, con gol de Enner Valencia.</li>'+
+      '<li>Rosario Central le ganó por penales a Barracas (2-2, 3-2 en penales) y, como mejor ubicado, es local en la semi.</li>'+
       '<li>Del otro lado: Independiente eliminó a Vélez (1-1, 3-1 en penales) y River le ganó 1-0 a Instituto (gol de Montiel). Se cruzan en semis.</li>'+
-      '<li>La AFA publica los horarios de cuartos y semis cuando están todos los cruces.</li></ul>'; }
+      '<li>La Liga todavía no confirmó día y hora de las semis.</li></ul>'; }
   },
   copaar: {
     name:"Copa Argentina 2026", short:"Copa Argentina", img:"copas/copa-argentina.png", status:"alive",
