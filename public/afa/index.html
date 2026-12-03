@@ -478,7 +478,8 @@ footer a{color:inherit}
   <a href="https://www.ligaprofesional.ar/notas/institucional/2025/11/20/las-competencias-de-2026/" target="_blank" rel="noopener">LPF, competencias 2026</a> ·
   <a href="https://442.perfil.com/noticias/futbol/la-afa-confirmo-todas-las-competencias-que-se-desarrollaran-en-el-futbol-argentino-en-2026.phtml" target="_blank" rel="noopener">442, títulos 2026</a> ·
   <a href="https://www.lanacion.com.ar/deportes/futbol/asi-esta-el-cuadro-de-cuartos-de-final-del-torneo-clausura-2026-nid22112026/" target="_blank" rel="noopener">La Nación, cuadro</a> ·
-  <a href="https://www.cadena3.com/noticia/futbol/cuando-y-donde-se-juega-la-final-de-la-copa-argentina-entre-boca-y-platense_613649" target="_blank" rel="noopener">Cadena 3, Copa Argentina</a> ·
+  <a href="https://www.lanacion.com.ar/deportes/futbol/boca-juniors/boca-vs-platense-por-la-final-de-la-copa-argentina-en-vivo-nid02122026/" target="_blank" rel="noopener">La Nación, final Copa Argentina</a> ·
+  <a href="https://www.cadena3.com/noticia/futbol/river-independiente-y-rosario-central-boca-dia-y-horario-de-las-semifinales-del-clausura-2026_618305" target="_blank" rel="noopener">Cadena 3, semis del Clausura</a> ·
   <a href="https://www.infobae.com/america/agencias/2026/11/23/claves-de-una-copa-libertadores-que-llega-a-la-final-con-records-millones-y-curiosidades/" target="_blank" rel="noopener">Infobae, final Libertadores</a>.
   Verificá horarios en la AFA o en el club antes de ir.<br>
   Trofeos: dibujos de Wikimedia Commons (LCont5 CC0; Taf0723 y Guigoma CC BY-SA 4.0; Futbolero44 CC BY 4.0). Libertadores y Recopa de Campeones: dibujos propios basados en los trofeos reales. Detalle en CREDITOS.md.
@@ -501,7 +502,7 @@ footer a{color:inherit}
 /* =====================================================================
    DATOS. Actualizá todo desde acá. Horarios de Argentina (UTC-3).
    ===================================================================== */
-var UPDATED = "2026-11-30";
+var UPDATED = "2026-12-02";
 
 // [nombre, nombre corto]. El escudo es escudos/<clave>.png
 var TEAMS = {
@@ -515,10 +516,10 @@ var TEAMS = {
 
 // Agenda. state: ok = confirmado · tbc = falta hora/sede · if = depende de que gane · qual = ya clasificado
 var FIXTURES = [
-  { t:"copaar",   date:"2026-12-02", time:"20:00", stage:"Final", rivals:["platense"], venue:"Madre de Ciudades · Santiago del Estero", state:"ok" },
-  { t:"clausura", date:"2026-12-05", dateTo:"2026-12-06", stage:"Semifinal", rivals:["rosario-central"], venue:"Gigante de Arroyito, Rosario", state:"tbc", cond:"Día y hora a confirmar" },
+  { t:"clausura", date:"2026-12-06", time:"22:00", stage:"Semifinal", rivals:["rosario-central"], venue:"Gigante de Arroyito, Rosario", state:"ok" },
   { t:"clausura", date:"2026-12-12", stage:"Final", rivals:["independiente","river"], venue:"La Plata · neutral", state:"if", cond:"Si pasa semis" },
   { t:"trofeo",   label:"A conf.", stage:"Partido único", rivals:["belgrano"], venue:"Cancha neutral", state:"if", cond:"Si gana el Clausura" },
+  { t:"supar",    label:"A conf.", stage:"Partido único", rivals:["belgrano"], venue:"Cancha neutral", state:"qual", cond:"Ya clasificado" },
   { t:"recopa",   label:"2027", stage:"Recopa", rivals:["palmeiras"], venue:"Fechas de CONMEBOL a confirmar", state:"qual", cond:"Ya clasificado" }
 ];
 
@@ -535,7 +536,7 @@ var BRACKET = {
       { date:"28/11 20:00", venue:"José Amalfitani", a:["3A","velez"], b:["7A","independiente"], sa:1, sb:1, pa:1, pb:3, w:"b" },
       { date:"28/11 22:00", venue:"Alta Córdoba", a:["1A","instituto"], b:["4B","river"], sa:0, sb:1, w:"b" }
     ],
-    sf: { date:"5-6/12", venue:"Monumental", a:["7A","independiente"], b:["4B","river"] }
+    sf: { date:"Dom 6/12 19:00", venue:"Monumental", a:["7A","independiente"], b:["4B","river"] }
   },
   right: {
     oct: [
@@ -548,7 +549,7 @@ var BRACKET = {
       { date:"29/11 20:30", venue:"La Bombonera", a:["2A","boca"], b:["3B","gimnasia-lp"], sa:1, sb:0, w:"a", boca:true },
       { date:"29/11 17:00", venue:"Gigante de Arroyito", a:["1B","rosario-central"], b:["5B","barracas-central"], sa:2, sb:2, pa:3, pb:2, w:"a" }
     ],
-    sf: { date:"5-6/12", venue:"Gigante de Arroyito", a:["2A","boca"], b:["1B","rosario-central"], boca:true }
+    sf: { date:"Dom 6/12 22:00", venue:"Gigante de Arroyito", a:["2A","boca"], b:["1B","rosario-central"], boca:true }
   },
   final: { date:"Sáb 12/12", venue:"La Plata · neutral", a:{label:"Ganador semi 1", keys:[]}, b:{label:"Ganador semi 2", keys:[]}, boca:true }
 };
@@ -594,27 +595,28 @@ var T = {
   },
   clausura: {
     name:"Torneo Clausura 2026", short:"Clausura", img:"copas/apertura-clausura.png", status:"alive",
-    when:"Semifinal · 5-6/12 en Rosario", vs:{keys:["rosario-central"], text:"Semi vs Rosario Central"},
+    when:"Semifinal · dom 6/12 22:00 en Rosario", vs:{keys:["rosario-central"], text:"Semi vs Rosario Central"},
     body: function(){ return ''+
       '<h5>Camino de Boca</h5><div class="path">'+
       '<div class="step">'+crest("independiente-rivadavia")+'<div><b>Octavos · ganado 2-0</b>vs Ind. Rivadavia · 25/11</div></div><span class="arrow">→</span>'+
       '<div class="step">'+crest("gimnasia-lp")+'<div><b>Cuartos · ganado 1-0</b>vs Gimnasia LP · 29/11 (alargue)</div></div><span class="arrow">→</span>'+
-      '<div class="step now">'+crest("rosario-central")+'<div><b>Semi · 5-6/12</b>Rosario Central · Gigante de Arroyito</div></div><span class="arrow">→</span>'+
+      '<div class="step now">'+crest("rosario-central")+'<div><b>Semi · dom 6/12 22:00</b>Rosario Central · Gigante de Arroyito</div></div><span class="arrow">→</span>'+
       '<div class="step">'+crests(["independiente","river"])+'<div><b>Final · sáb 12/12</b>Independiente o River · La Plata</div></div></div>'+
       '<h5>Cuadro completo</h5><div class="bracket-scroll"><div class="bracket">'+bracketHTML()+'</div></div>'+
       '<h5>Para tener en cuenta</h5><ul><li>Partido único en cada ronda: es local el mejor ubicado. Si empatan, penales. La final es en cancha neutral.</li>'+
       '<li>Boca ganó 2-0 a Independiente Rivadavia (goles de Paredes de penal y Merentiel). En cuartos le ganó 1-0 a Gimnasia en el alargue, con gol de Enner Valencia.</li>'+
       '<li>Rosario Central le ganó por penales a Barracas (2-2, 3-2 en penales) y, como mejor ubicado, es local en la semi.</li>'+
       '<li>Del otro lado: Independiente eliminó a Vélez (1-1, 3-1 en penales) y River le ganó 1-0 a Instituto (gol de Montiel). Se cruzan en semis.</li>'+
-      '<li>La Liga todavía no confirmó día y hora de las semis.</li></ul>'; }
+      '<li>Semis confirmadas: River-Independiente el domingo 6/12 a las 19:00 en el Monumental y Central-Boca el mismo día a las 22:00 en Arroyito (árbitro Facundo Tello). Boca pidió pasarlo al lunes y no se lo aceptaron.</li></ul>'; }
   },
   copaar: {
-    name:"Copa Argentina 2026", short:"Copa Argentina", img:"copas/copa-argentina.png", status:"alive",
-    when:"Final · mié 2/12 20:00 · Santiago del Estero", vs:{keys:["platense"], text:"Final vs Platense"},
+    name:"Copa Argentina 2026", short:"Copa Argentina", img:"copas/copa-argentina.png", status:"won",
+    when:"Campeón · 2/12 en Santiago del Estero", vs:{keys:["platense"], text:"3-0 a Platense"},
     body: function(){ return ''+
       '<div class="hero-cup">'+cupImg("copaar")+'</div>'+
-      '<div class="big-vs"><div class="side"><img src="escudos/boca.png" alt="">Boca Juniors</div><div class="score">vs<small>FINAL · MIÉ 2/12 · 20:00</small></div><div class="side"><img src="escudos/platense.png" alt="">Platense</div></div>'+
-      '<div class="mrow" style="margin-top:12px"><div class="box"><h5>La final</h5><ul><li>Partido único en cancha neutral</li><li><b>Miércoles 2/12 a las 20:00</b> (confirmado)</li><li>Estadio Único Madre de Ciudades, Santiago del Estero</li><li>TV a confirmar (suele transmitir TyC Sports)</li></ul></div>'+
+      '<div class="big-vs"><div class="side"><img src="escudos/boca.png" alt="">Boca Juniors</div><div class="score">3 - 0<small>FINAL · 2/12</small></div><div class="side"><img src="escudos/platense.png" alt="">Platense</div></div>'+
+      '<div class="mrow" style="margin-top:12px"><div class="box"><h5>La final</h5><ul><li>Goles: Sebastián Villa (19\'), Alan Velasco y Adam Bareiro</li><li>Estadio Único Madre de Ciudades, Santiago del Estero</li><li>Tercer título de Boca en unos 25 días: Liga, Sudamericana y Copa Argentina</li></ul></div>'+
+      '<div class="box"><h5>Qué nos dio</h5><ul><li>Lugar en la <b>Supercopa Argentina</b> contra el ganador del Trofeo de Campeones</li><li>Lugar en la <b>Recopa de Campeones</b>, el triangular de la AFA</li></ul></div>'+
       '<div class="box"><h5>Cómo llegó Boca</h5><div class="step">'+crest("banfield")+'<div><b>Semifinal · 14/11</b>Boca 3-0 Banfield</div></div></div></div>'; }
   },
   lib27: {
@@ -639,7 +641,7 @@ var T = {
     body: function(){ return ''+
       '<div class="hero-cup">'+cupImg("trofeo")+'</div>'+
       '<div class="mrow"><div class="box"><h5>Quién lo juega</h5><ul><li>Campeón del <b>Apertura 2026</b>: Belgrano</li><li>Campeón del <b>Clausura 2026</b>: Boca, si lo gana</li><li>Partido único en cancha neutral. Fecha a confirmar.</li></ul></div>'+
-      '<div class="box"><h5>Si Boca lo gana</h5><ul><li>Juega la <b>Supercopa Argentina</b> contra el campeón de la Copa Argentina</li><li>El ganador del Trofeo también va a la Supercopa Internacional, pero Boca ya está ahí como Campeón de Liga. Si pasa, la AFA define el rival (todavía no lo publicó).</li></ul></div></div>'; }
+      '<div class="box"><h5>Si Boca lo gana</h5><ul><li>Juega la <b>Supercopa Argentina</b>, donde ya está como campeón de la Copa Argentina: la AFA define el rival</li><li>El ganador del Trofeo también va a la Supercopa Internacional, pero Boca ya está ahí como Campeón de Liga. Si pasa, la AFA define el rival (todavía no lo publicó).</li></ul></div></div>'; }
   },
   supint: {
     name:"Supercopa Internacional", short:"Supercopa Internacional", img:"copas/supercopa-internacional.png", status:"qual",
@@ -650,19 +652,19 @@ var T = {
       '<div class="box"><h5>Si Boca la gana</h5><ul><li>Entra a la <b>Recopa de Campeones</b>, el triangular nuevo de la AFA</li><li>La edición jugada en 2026 la ganó Rosario Central (campeón de Liga 2025)</li></ul></div></div>'; }
   },
   supar: {
-    name:"Supercopa Argentina", short:"Supercopa Argentina", img:"copas/supercopa-argentina.png", status:"maybe",
-    when:"Si gana la Copa Argentina o el Trofeo", vs:{keys:["platense","belgrano"], text:"Copa Arg. vs Trofeo de Campeones"},
+    name:"Supercopa Argentina", short:"Supercopa Argentina", img:"copas/supercopa-argentina.png", status:"qual",
+    when:"Clasificado por la Copa Argentina · fecha a confirmar", vs:{keys:["boca","belgrano"], text:"Boca vs ganador del Trofeo"},
     body: function(){ return ''+
       '<div class="hero-cup">'+cupImg("supar")+'</div>'+
-      '<div class="mrow"><div class="box"><h5>Quién la juega</h5><ul><li><b>Campeón de la Copa Argentina</b>: Boca o Platense</li><li><b>Ganador del Trofeo de Campeones</b>: Belgrano o el campeón del Clausura</li><li>Partido único en cancha neutral. Fecha a confirmar.</li></ul></div>'+
-      '<div class="box"><h5>Boca entra si…</h5><ul><li>le gana la final de la Copa Argentina a Platense, o</li><li>gana el Clausura y después el Trofeo de Campeones</li><li>Ganarla lo mete en la <b>Recopa de Campeones</b></li></ul></div></div>'; }
+      '<div class="mrow"><div class="box"><h5>Quién la juega</h5><ul><li><b>Campeón de la Copa Argentina</b>: Boca, ya clasificado (3-0 a Platense el 2/12)</li><li><b>Ganador del Trofeo de Campeones</b>: Belgrano o el campeón del Clausura</li><li>Partido único en cancha neutral. Fecha a confirmar.</li></ul></div>'+
+      '<div class="box"><h5>Para tener en cuenta</h5><ul><li>Si Boca gana también el Clausura y el Trofeo, ocuparía los dos lugares: la AFA define el rival (todavía no lo publicó)</li><li>Boca ya está en la <b>Recopa de Campeones</b> por la Copa Argentina</li></ul></div></div>'; }
   },
   recopacamp: {
-    name:"Recopa de Campeones", short:"Recopa de Campeones", img:"copas/recopa-de-campeones.svg", status:"maybe",
-    when:"Triangular nuevo de la AFA", vs:{keys:[], text:"Copa Arg. · Supercopa Arg. · Supercopa Int."},
+    name:"Recopa de Campeones", short:"Recopa de Campeones", img:"copas/recopa-de-campeones.svg", status:"qual",
+    when:"Clasificado por la Copa Argentina", vs:{keys:[], text:"Copa Arg. · Supercopa Arg. · Supercopa Int."},
     body: function(){ return ''+
       '<div class="hero-cup">'+cupImg("recopacamp")+'</div>'+
-      '<div class="mrow"><div class="box"><h5>Quién la juega</h5><ul><li>Los campeones de la <b>Copa Argentina</b>, la <b>Supercopa Argentina</b> y la <b>Supercopa Internacional</b></li><li>Boca tiene tres caminos para entrar</li></ul></div>'+
+      '<div class="mrow"><div class="box"><h5>Quién la juega</h5><ul><li>Los campeones de la <b>Copa Argentina</b>, la <b>Supercopa Argentina</b> y la <b>Supercopa Internacional</b></li><li>Boca ya entró como <b>campeón de la Copa Argentina</b></li></ul></div>'+
       '<div class="box"><h5>Formato</h5><ul><li>Triangular, sin empates</li><li>3 puntos por ganar en los 90\', 2 por ganar por penales, 1 por perder por penales</li><li>Gana el que suma más puntos</li></ul></div></div>'; }
   },
   apertura: {
@@ -691,15 +693,15 @@ var EDGES = [
   ["liga","lib27","sure"], ["liga","supint","sure"],
   ["apertura","trofeo","other"], ["clausura","trofeo","if"],
   ["trofeo","supar","if"], ["trofeo","supint","if"],
-  ["copaar","supar","if"], ["copaar","recopacamp","if"],
+  ["copaar","supar","sure"], ["copaar","recopacamp","sure"],
   ["supar","recopacamp","if"], ["supint","recopacamp","if"]
 ];
 
 /* árboles (coordenadas del dibujo; escalan solos al ancho de la pantalla) */
 var PILL = { // estado de Boca en cada copa del árbol
-  recopacamp:{ cls:"maybe", text:"Puede venir" },
-  supar:{ cls:"maybe", text:"Si gana" },
-  copaar:{ cls:"alive", text:"Final 2/12 20h", keys:["boca","platense"] },
+  recopacamp:{ cls:"qual", text:"Clasificado", keys:["boca"] },
+  supar:{ cls:"qual", text:"Clasificado", keys:["boca"] },
+  copaar:{ cls:"won", text:"Campeón", keys:["boca"] },
   supint:{ cls:"qual", text:"Clasificado", keys:["boca"] },
   trofeo:{ cls:"maybe", text:"vs Belgrano", keys:["belgrano"] },
   apertura:{ cls:"out", text:"Belgrano", keys:["belgrano"] },
@@ -871,9 +873,8 @@ $("#treeCON").innerHTML = treeSVG(TREE_CON);
   var R = [
     { k:"sure", ids:["sud","recopa"], head:"Ya ganada", html:"Ganamos la <b>Sudamericana</b> → jugamos la <b>Recopa Sudamericana 2027</b> contra Palmeiras, y la <b>Libertadores 2027</b>." },
     { k:"sure", ids:["liga","supint"], head:"Ya ganado", html:"Fuimos <b>Campeón de Liga</b> → jugamos la <b>Supercopa Internacional</b> contra el ganador del Trofeo de Campeones, y la <b>Libertadores 2027</b>." },
-    { k:"if", ids:["clausura","trofeo"], head:"Si ganamos", html:"Si ganamos el <b>Clausura</b> → <b>Trofeo de Campeones</b> contra Belgrano. Si ganamos ese → <b>Supercopa Argentina</b>." },
-    { k:"if", ids:["copaar","supar"], head:"Si ganamos", html:"Si le ganamos la final de la <b>Copa Argentina</b> a Platense → <b>Supercopa Argentina</b> y <b>Recopa de Campeones</b>." },
-    { k:"if", ids:["supint","recopacamp"], head:"Si ganamos", html:"Si ganamos una <b>Supercopa</b> (Argentina o Internacional) → entramos a la <b>Recopa de Campeones</b>, un triangular." }
+    { k:"sure", ids:["copaar","supar"], head:"Ya ganada", html:"Ganamos la <b>Copa Argentina</b> (3-0 a Platense) → jugamos la <b>Supercopa Argentina</b> y la <b>Recopa de Campeones</b>." },
+    { k:"if", ids:["clausura","trofeo"], head:"Si ganamos", html:"Si ganamos el <b>Clausura</b> → <b>Trofeo de Campeones</b> contra Belgrano." }
   ];
   $("#routes").innerHTML = R.map(function(r){
     return '<button type="button" class="card click route '+r.k+'" data-open="'+r.ids[0]+'">'+
