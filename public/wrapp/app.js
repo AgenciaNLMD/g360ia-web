@@ -9,6 +9,8 @@
 
   // ---------- núcleo (core.js): datos, matchups, sinergias, recomendador, pronóstico ----------
   const C = window.WRCore.create(D, window.WR_TAGS);
+  // coach (coach.js + data/coach.js): tips de pick, carga e inicio. Opcional: si no cargó, no se muestra
+  const COACH = window.WRCoach && window.WR_COACH ? window.WRCoach.create(C, window.WR_COACH) : null;
   const { ROLES, ROLE_NAME, TIERS, CH, tag, name, esc, fmt, emptyTeam, lane, synergyList, opponents, mainRole, pairProfile, teamProfile } = C;
 
   // ---------- estado ----------
@@ -151,7 +153,7 @@
     const synHtml = `
       <div class="cols syn-cols">
         <div class="col strong"><h3>${TITLE} para ${esc(c.name)} <span class="badge good">${main.length}</span></h3>
-          <p class="sub">Según WildRiftCore. Tocá uno para ver por qué combinan.</p>
+          <p class="sub">Tocá uno para ver por qué combinan.</p>
           ${main.length ? main.map(synRow).join("") : '<p class="empty">Sin datos directos: mirá la lista por perfil.</p>'}</div>
         <div class="col even"><h3>También combinan (por perfil y meta)</h3>
           <p class="sub">Estimado por el estilo de ${esc(c.name)} y el winrate de cada uno.</p>
@@ -175,7 +177,7 @@
       <h3 class="sec">Sinergias</h3>
       ${synHtml}
       <h3 class="sec">Counters en ${ROLE_NAME[role]}</h3>
-      <p class="hint">El número de cada matchup es la ventaja estimada de ${esc(c.name)} en puntos de winrate. Combina el winrate real del matchup (Seemeta) con el análisis de WildRiftCore. Tocá un campeón para ver la explicación.</p>
+      <p class="hint">El número de cada matchup es la ventaja estimada de ${esc(c.name)} en puntos de winrate. Combina el winrate real del matchup con el análisis de cada enfrentamiento. Tocá un campeón para ver la explicación.</p>
       <div class="cols">
         ${col("weak", "Débil contra", `Sus counters: evitá ${esc(c.name)} si pickean estos.`, weak)}
         ${col("strong", "Fuerte contra", `${esc(c.name)} castiga a estos campeones.`, strong)}
@@ -219,6 +221,21 @@
         ${lanes ? `<div class="lanes">${lanes}</div><p class="hint">Ventaja de tu campeón en cada línea, en puntos de winrate${f.laneRows.some((l) => l.est) ? " (* = estimado por perfil, sin datos del matchup)" : ""}.</p>` : ""}
         ${plan.length ? `<h3 class="sec">Cómo jugar la partida</h3><ul class="plan">${plan.map((t) => `<li>${t}</li>`).join("")}</ul>` : `<p class="hint">Cargá al menos 2 picks por lado para ver el plan de juego.</p>`}
       </section>`;
+  }
+
+  // Coach: mientras elegís, qué le falta a tu equipo; con tu campeón, cómo jugar la línea y la partida
+  function coachHtml() {
+    if (!COACH) return "";
+    const d = S.draft;
+    const me = d.ally[d.myRole];
+    const grupos = me
+      ? [["En la carga: tu línea", COACH.tips({ momento: "carga", draft: d, guia: C.laneGuide(d) })], ["Al empezar: el plan", COACH.tips({ momento: "inicio", draft: d })]]
+      : [["Para tu pick", COACH.tips({ momento: "pick", draft: d })]];
+    const html = grupos
+      .filter(([, l]) => l.length)
+      .map(([t, l]) => `<h3 class="sec">${t}</h3><ul class="plan">${l.map((x) => `<li>${esc(x.texto)}</li>`).join("")}</ul>`)
+      .join("");
+    return html ? `<section class="forecast coach"><h2>Coach</h2>${html}<p class="hint">Reglas de coaching con los perfiles de los campeones; "(estimado)" = sin datos del cruce.</p></section>` : "";
   }
 
   function renderDraft() {
@@ -297,6 +314,7 @@
         }
       </div>
       ${forecastHtml()}
+      ${coachHtml()}
       <div class="profile">${prof("Perfil de mi equipo", ap, "ally")}${prof("Perfil rival", ep, "enemy")}</div>
       <section class="recs">
         <h2>Mejores picks para ${ROLE_NAME[d.myRole]}</h2>
@@ -592,7 +610,7 @@
   document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => ((S.view = t.dataset.view), render())));
   renderRankSelect();
   $("#foot").innerHTML = `Parche ${esc(D.patch || "?")} · estadísticas del ${esc(D.statDate)} · actualizado ${esc(new Date(D.updated).toLocaleString("es-AR"))}<br>
-    Fuentes: ${esc(D.sources.stats)} · ${esc(D.sources.matchups)} · ${esc(D.sources.counters)}<br>
+    La app está en desarrollo y puede cometer errores.<br>
     Proyecto de fans sin relación con Riot Games ni Tencent.`;
   render();
 })();

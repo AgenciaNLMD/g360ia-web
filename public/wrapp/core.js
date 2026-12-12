@@ -46,10 +46,13 @@
     const CH = Object.fromEntries(D.champions.map((c) => [c.key, c]));
     const TAGS = {};
     for (const [k, v] of Object.entries(rawTags || {})) {
-      const [dmg, range, front, engage, cc, peel, poke, dive, scale] = v.split(/\s+/);
-      TAGS[k] = { dmg, range, front: +front, engage: +engage, cc: +cc, peel: +peel, poke: +poke, dive: +dive, scale };
+      // los 4 últimos son opcionales (coach): si faltan quedan null y el coach usa una estimación
+      const [dmg, range, front, engage, cc, peel, poke, dive, scale, clear, escape, split, pico] = v.split(/\s+/);
+      const opt = (x) => (x == null || x === "-" ? null : +x);
+      TAGS[k] = { dmg, range, front: +front, engage: +engage, cc: +cc, peel: +peel, poke: +poke, dive: +dive, scale,
+        clear: opt(clear), escape: opt(escape), split: opt(split), pico: pico && pico !== "-" ? pico : null };
     }
-    const NO_TAG = { dmg: "AD", range: "M", front: 0, engage: 0, cc: 0, peel: 0, poke: 0, dive: 0, scale: "M" };
+    const NO_TAG = { dmg: "AD", range: "M", front: 0, engage: 0, cc: 0, peel: 0, poke: 0, dive: 0, scale: "M", clear: null, escape: null, split: null, pico: null };
     const tag = (k) => TAGS[k] || NO_TAG;
     const name = (k) => CH[k]?.name || k;
     const stat = (k, role, rk = rank) => D.stats[rk]?.[role]?.[k];
@@ -376,6 +379,111 @@
       return out.sort((a, b) => b.total - a.total);
     }
 
+    // ---------- 3 sugerencias para el draft del juego ----------
+    // 1) Línea: counter de tu rival directo. Si todavía no eligió (o tenés first pick), el más fuerte
+    //    del meta en tu rol, cuidando que no tenga muchos counters (pick a ciegas).
+    // 2) Confort: el mejor de TUS campeones (comfort = claves que juega el usuario en ese rol).
+    // 3) Composición: el que más aporta al equipo (daño, frontline, engage, peel) y sinergias.
+    // Nunca sugiere baneados ni elegidos (recommend ya los saca) ni repite campeón.
+    function draftPicks(d, comfort = []) {
+      const role = d.myRole;
+      if (!role) return [];
+      const all = recommend({ ...d, mode: "team" });
+      if (!all.length) return [];
+      const blind = !d.enemy[role] && !(role === "support" && d.enemy.adc) && !(role === "adc" && d.enemy.support);
+      const out = [];
+
+      // Bot lane: el ADC y el soporte tienen que combinar (regla del usuario).
+      // Compañero ya elegido: solo candidatos con sinergia (WildRiftCore o perfil). Todavía no: los flexibles.
+      const botRole = role === "adc" ? "support" : role === "support" ? "adc" : null;
+      let all2 = all;
+      let conPareja = null; // todos los candidatos con su texto de pareja (para el pool, combinen o no)
+      if (botRole) {
+        const mate = d.ally[botRole];
+        const conMate = (r) => {
+          const sy = synergy(r.k, mate);
+          return { sy, pp: pairProfile(r.k, mate, role, botRole) };
+        };
+        if (mate) {
+          const combina = (min) => all.filter((r) => { const x = conMate(r); return x.sy || x.pp >= min; });
+          all2 = combina(1);
+          if (all2.length < 3) all2 = combina(0.6);
+          all2 = all2.map((r) => {
+            const { sy, pp } = conMate(r);
+            return { ...r, mateTxt: sy ? `Sinergia ${sy.tier} con ${name(mate)}` : `Combina con ${name(mate)}`, mateScore: sy ? sy.pts : pp };
+          });
+          conPareja = all.map((r) => all2.find((x) => x.k === r.k) || { ...r, mateTxt: `Combina poco con ${name(mate)}`, mateScore: conMate(r).pp - 4 });
+        } else {
+          // flexibilidad: cuánto combina con los compañeros más jugados que quedan libres
+          const taken = used(d);
+          const socios = D.champions.filter((c) => !taken.has(c.key) && (stat(c.key, botRole)?.pr || 0) >= 2).map((c) => c.key);
+          all2 = all.map((r) => {
+            const vals = socios.map((s) => (synergy(r.k, s)?.pts ?? pairProfile(r.k, s, role, botRole)));
+            const flex = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+            return { ...r, mateScore: flex, mateTxt: flex >= 1.2 ? `Combina con casi cualquier ${botRole === "adc" ? "ADC" : "soporte"}` : "" };
+          });
+        }
+        // ADC sin escape contra soporte de gancho o engage fuerte
+        const sup = d.enemy.support;
+        if (role === "adc" && sup && tag(sup).engage >= 3)
+          all2 = all2.map((r) => (tag(r.k).dive === 0 ? { ...r, laneScore: r.laneScore - 1.5, hookTxt: `Sin escape contra ${name(sup)}` } : r));
+      }
+      const extra = (r) => [r.mateTxt, r.hookTxt].filter(Boolean);
+      const mateB = (r) => (r.mateScore || 0) * 0.6;
+      const tomar = (kind, label, list, score, why) => {
+        const r = list.filter((x) => !out.some((o) => o.k === x.k)).sort((a, b) => score(b) - score(a))[0];
+        if (r) out.push({ kind, label: typeof label === "function" ? label(r) : label, k: r.k, name: name(r.k),
+          why: why(r) || (comfort.includes(r.k) ? "De tu pool" : tierTxt(r) || "Opción del meta"), wr: r.s ? +r.s.adj.toFixed(1) : null, tier: r.s ? TIERS[r.s.lvl] : null,
+          lane: +(r.laneScore || 0).toFixed(1), total: r.total, reasons: r.reasons });
+      };
+      const pos = (r) => r.reasons.filter(([c]) => c === "p").map(([, t]) => t);
+      const tierTxt = (r) => (r.s ? `Tier ${TIERS[r.s.lvl]}` : ""); // el WR ya va al lado del nombre
+
+      const con = (r, txt) => [...extra(r), txt].filter(Boolean).join(" · ");
+
+      // Con pool elegido (2+ disponibles): las 3 salen de TU pool, nunca uno de afuera (29-nov: sugería Zyra
+      // mid sin estar en el pool; el jugador elige su pool a mano por parche y quiere jugar eso).
+      // En bot con compañero elegido: primero los tuyos que combinan; si no alcanzan, igual los tuyos (avisando
+      // que combinan poco) antes que uno de afuera.
+      let mios = all2.filter((r) => comfort.includes(r.k));
+      const todosMios = (conPareja || all).filter((r) => comfort.includes(r.k));
+      if (mios.length < Math.min(3, todosMios.length)) mios = todosMios;
+      const etiquetaLinea = (r) => (r.laneScore >= 1 ? "Counter de línea" : r.laneScore > -1 ? "Parejo en línea" : "El que menos sufre");
+      if (mios.length >= 2) {
+        // Cada lugar se llena primero con los que combinan con tu compañero de bot (regla ADC/soporte)
+        const lista = () => {
+          const libres = mios.filter((r) => !out.some((o) => o.k === r.k));
+          const combinan = libres.filter((r) => !/Combina poco/.test(r.mateTxt || ""));
+          return combinan.length ? combinan : libres;
+        };
+        if (blind)
+          tomar("line", "Más segura a ciegas", lista(), (r) => r.meta + Math.min(0, r.laneScore) * 0.5 - blindRisk(r.k, role).length * 1.5 + mateB(r),
+            (r) => con(r, [tierTxt(r), r.reasons.find(([, t]) => /ciegas/.test(t))?.[1]].filter(Boolean).join(" · ")));
+        else
+          tomar("line", etiquetaLinea, lista(), (r) => r.laneScore * 1.6 + r.meta * 0.4 + mateB(r),
+            (r) => con(r, r.reasons.find(([c, t]) => c === "p" && /Le gana|favorable|farmear|engage|poke/i.test(t))?.[1] || pos(r)[0] || tierTxt(r)));
+        tomar("comfort", "Confort", lista(), (r) => r.total + mateB(r), (r) => con(r, [tierTxt(r), pos(r).find((t) => !/^Tier|Sinergia/.test(t))].filter(Boolean).join(" · ")));
+        tomar("comp", "Para la composición", lista(), (r) => r.team + r.syn + r.meta * 0.3 - (r.hookTxt ? 2 : 0),
+          (r) => con(r, r.reasons.filter(([c, t]) => c === "p" && !/Tier|Le gana|Sinergia/.test(t)).map(([, t]) => t).slice(0, 2).join(" · ") || tierTxt(r)));
+        return out;
+      }
+
+      if (blind)
+        tomar("line", "Más fuerte del meta", all2, (r) => r.meta + Math.min(0, r.laneScore) * 0.5 + mateB(r),
+          (r) => con(r, [tierTxt(r), r.reasons.find(([, t]) => /ciegas/.test(t))?.[1]].filter(Boolean).join(" · ")));
+      else
+        tomar("line", etiquetaLinea, all2, (r) => r.laneScore * 1.6 + r.meta * 0.4 + mateB(r),
+          (r) => con(r, r.reasons.find(([c, t]) => c === "p" && /Le gana|favorable|farmear|engage|poke/i.test(t))?.[1] || pos(r)[0] || tierTxt(r)));
+
+      if (mios.length) tomar("comfort", "Confort", mios, (r) => r.total + mateB(r), (r) => con(r, [tierTxt(r), pos(r).find((t) => !/^Tier|Sinergia/.test(t))].filter(Boolean).join(" · ")));
+      else tomar("comfort", "Seguro", all2, (r) => r.meta + (blindRisk(r.k, role).length ? -2 : 1.5) + r.laneScore * 0.3 + mateB(r) - (r.hookTxt ? 3 : 0),
+        (r) => con(r, "todavía no sé tus campeones de confort"));
+
+      tomar("comp", "Para la composición", all2, (r) => r.team + r.syn + r.meta * 0.3 - (r.hookTxt ? 2 : 0),
+        (r) => con(r, r.reasons.filter(([c, t]) => c === "p" && !/Tier|Le gana|Sinergia/.test(t)).map(([, t]) => t).slice(0, 2).join(" · ") || tierTxt(r)));
+      return out;
+    }
+
     // ---------- pronóstico: quién tiene ventaja ----------
     // Todo se mide en "puntos de winrate" y se suma; 50 + diferencia/2 = probabilidad de ganar.
     function compPenalty(keys) {
@@ -434,6 +542,265 @@
       return { pct, parts, laneRows, ca, ce, nA: side(d.ally).length, nE: side(d.enemy).length };
     }
 
+    // ---------- composición ----------
+    // Estilo de juego de un equipo según su perfil (teamProfile)
+    function teamStyle(p, n) {
+      const per = (v) => v / n;
+      const scores = {
+        teamfight: per(p.engage) + per(p.cc) * 0.6,
+        poke: per(p.poke) * 1.3,
+        pick: per(p.dive) * 1.1,
+        protect: per(p.peel) * 1.1,
+      };
+      return Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
+    }
+    const STYLE_NAME = { teamfight: "pelea en equipo", poke: "poke y asedio", pick: "picks y flancos", protect: "proteger al carry" };
+
+    // Resumen de la composición de un equipo { rol: campeón }: estilo, reparto de daño, escalado y
+    // cuánto tiene de cada cosa ("mucho" | "medio" | "poco", pensado para 5 campeones).
+    function compAnalysis(team) {
+      const keys = Object.values(team).filter(Boolean);
+      if (keys.length < 2) return null;
+      const p = teamProfile(keys);
+      const n = keys.length;
+      const level = (v, hi, mid) => (v * (5 / n) >= hi ? "mucho" : v * (5 / n) >= mid ? "medio" : "poco");
+      const late = p.late / n;
+      const style = teamStyle(p, n);
+      return {
+        n,
+        style,
+        styleName: STYLE_NAME[style],
+        ap: Math.round((100 * p.ap) / (p.ad + p.ap || 1)),
+        scale: late >= 0.3 ? "tardío" : late <= -0.3 ? "temprano" : "medio",
+        front: level(p.front, 7, 4),
+        engage: level(p.engage, 7, 4),
+        cc: level(p.cc, 10, 6),
+        peel: level(p.peel, 7, 4),
+        poke: level(p.poke, 6, 3),
+        dive: level(p.dive, 8, 5),
+      };
+    }
+
+    // ---------- guía de TU línea (carga y primeros 30 s) ----------
+    // Texto de WildRiftCore condensado y en voseo; los nombres de habilidad que quedaron en inglés
+    // ("Devastating Fire (QQ)") pasan a la tecla. Para jungla: qué líneas ganan/pierden y dónde ir.
+    const VOS = [[/\bHazle\b/g, "Hacele"], [/\bhazle\b/g, "hacele"], [/\bEvita\b/g, "Evitá"], [/\busa\b/g, "usá"], [/\bUsa\b/g, "Usá"], [/\bLimpia\b/g, "Limpiá"],
+      [/\btienes\b/g, "tenés"], [/\bpuedes\b/g, "podés"], [/\bdebes\b/g, "tenés que"], [/\bjuega\b/g, "jugá"], [/\bJuega\b/g, "Jugá"], [/\bcontrolas\b/g, "controlás"],
+      [/\bnunca hagas\b/g, "nunca hagas"], [/\bPara ganar\b/g, "Para ganar"], [/\bmantén\b/g, "mantené"], [/\bespera\b/g, "esperá"], [/\bEspera\b/g, "Esperá"], [/\bbusca\b/g, "buscá"], [/\bBusca\b/g, "Buscá"],
+      [/\bintentas\b/g, "intentás"], [/\bprioriza\b/g, "priorizá"], [/\bPrioriza\b/g, "Priorizá"], [/\bva a por\b/g, "va a buscar"], [/\bvaya a por\b/g, "vaya a buscar"], [/\bir a por\b/g, "ir a buscar"], [/\bvas a por\b/g, "vas a buscar"],
+      [/\bquieres\b/g, "querés"], [/\bsabes\b/g, "sabés"], [/\bestás\b/g, "estás"], [/\bjuegas\b/g, "jugás"], [/\bpierdes\b/g, "perdés"], [/\bganas\b/g, "ganás"]];
+    // Hwei tiene 9 habilidades combinadas que los datos dejaron en inglés
+    const HWEI = { "Devastating Fire": "QQ", "Severing Bolt": "QW", "Molten Fissure": "QE", "Fleeting Current": "WQ", "Pool of Reflection": "WW", "Stirring Lights": "WE",
+      "Grim Visage": "EQ", "Gaze of the Abyss": "EW", "Crushing Maw": "EE", "Spiraling Despair": "la R", "Subject of Torment": "la E", Torment: "la E", "the Visionary": "Hwei", Visionary: "Hwei" };
+    // Regla del usuario (27-nov): las habilidades se nombran 1ra, 2da, 3ra y ulti (no Q/W/E/R)
+    const SLOT = { Q: "1ra", W: "2da", E: "3ra", R: "ulti" };
+    const teclas = (t) => t
+      .replace(/\b([QWE])([QWE])\b/g, (_, a, b) => `${SLOT[a]}+${SLOT[b]}`) // combinadas de Hwei
+      .replace(/\b(la|La|tu|Tu|su|Su|una|un|cada|el|con|sin|y|o) ([QWER])\b/g, (_, art, k) => `${art} ${SLOT[k]}`)
+      .replace(/\b([QWER])(?= de )/g, (k) => SLOT[k]);
+    // Imperativo de tú con pronombre pegado -> voseo: "Oblígalo" -> "Obligalo", "Colócate" -> "Colocate" (30-nov).
+    // Los gerundios ("usándolo") se escriben igual en voseo; "límite" no es un verbo.
+    const NO_VERBO = new Set(["límite", "Límite", "élite", "Élite"]);
+    const enclitico = (s) => s.replace(/\p{L}+/gu, (w) => {
+      // fuera: gerundios, adjetivos en -iles (fáciles, débiles), infinitivo + 2 pronombres (quitártelo lleva tilde)
+      if (NO_VERBO.has(w) || /ndo/.test(w) || /iles$/.test(w) || /[áéí]r(se|te|me|nos)(lo|la|los|las|le|les)$/.test(w)) return w;
+      const m = w.match(/^(\p{L}*?)([áéíóú])([^áéíóú\P{L}]*[aei])(te|lo|la|le|los|las|les|me)$/u);
+      return m ? m[1] + "aeiou"["áéíóú".indexOf(m[2])] + m[3] + m[4] : w;
+    });
+    const limpiar = (t) => teclas(enclitico(VOS.reduce((s, [re, r]) => s.replace(re, r), String(t || "")))
+      .replace(/\b[A-Z][\w']*(?: [A-Z][\w']*| of| the)*\s*\(([QWE]{2})\)/g, "$1")
+      .replace(new RegExp(`\\b(${Object.keys(HWEI).join("|")})\\b`, "g"), (x) => HWEI[x])
+      .replace(/\b(El|el) Hwei\b/g, "Hwei"))
+      .replace(/\*/g, "").replace(/\s+/g, " ").trim();
+    // Wild Rift dura ~15-20 min: se descartan consejos de LoL que hablan del minuto 18 en adelante
+    const frases = (t) => limpiar(t).split(/(?<=\.)\s+/).filter((s) => s && !/minutos?\s*(1[89]|[2-9]\d)/i.test(s));
+    function matchupText(a, b, role) {
+      const own = (D.counters[a]?.[role] || []).find((e) => e.vs === b);
+      if (own) return { e: own, flip: false };
+      const other = (D.counters[b]?.[role] || []).find((e) => e.vs === a);
+      return other ? { e: other, flip: true } : null;
+    }
+    // ---------- bans: a quién bloquear en la fase de bloqueos ----------
+    // Lo más peligroso para TU línea: fuerte en tu rol (WR ajustado y tier), muy jugado/baneado, y sobre
+    // todo lo que le gana a tus campeones de confort. No sugiere banear lo que vos jugás.
+    /* `primero`: pickeás 1ro de todo el draft. Entonces un S+ de tu rol no se banea: se sugiere
+       pickearlo (pick: true). Cada uno trae `vs` (tu campeón que más pierde con él) y `dif` (cuánto). */
+    function banPicks(d, comfort = [], n = 3, primero = false) {
+      const role = d.myRole;
+      if (!role) return [];
+      const taken = new Set([...(d.bans || []), ...Object.values(d.ally), ...Object.values(d.enemy)].filter(Boolean));
+      // Tus campeones a proteger: solo los que todavía podés jugar (28-nov: sugería banear a Zyra por tu Sylas
+      // con Sylas ya baneado)
+      const mine = comfort.filter((k) => CH[k] && !taken.has(k));
+      const pool = Object.keys(D.stats[rank]?.[role] || {}).filter((k) => CH[k] && !taken.has(k) && !mine.includes(k));
+      // Regla del usuario (30-nov): primero los MÁS ROTOS que de verdad se juegan y que le ganan a alguno de los
+      // tuyos; no importa a cuántos. Lo que casi no se juega (Kassadin, Lissandra, Zyra mid) no se banea, y lo que tu
+      // pool castiga (Brand) tampoco: mejor que lo pickeen. Un cruce pesa menos si tu campeón está en mejor tier.
+      const JUEGA = 4; // % de pick mínimo para gastar un ban
+      const out = pool.map((k) => {
+        const s = stat(k, role);
+        let peor = null; // de los tuyos que pierden, el de mejor tier (el que más te duele perder)
+        for (const c of mine) {
+          const m = lane(c, k, role);
+          if (!m) continue;
+          const mc = stat(c, role);
+          const ef = m.score + Math.max(0, mc ? s.lvl - mc.lvl : 0); // tu campeón en mejor tier: el cruce asusta menos
+          if (ef <= -2 && (!peor || (mc?.lvl ?? 9) < peor.lvl || ((mc?.lvl ?? 9) === peor.lvl && ef < peor.sc))) peor = { c, sc: ef, lvl: mc?.lvl ?? 9 };
+        }
+        const juega = s.pr >= JUEGA;
+        const why = [`Tier ${TIERS[s.lvl]} en ${ROLE_NAME[role]}`];
+        if (peor) why.push(`le gana a tu ${name(peor.c)}`);
+        else if (s.br >= 15) why.push(`lo banea el ${Math.round(s.br)} %`);
+        // grupo: 0 = rompe y te gana · 1 = rompe (sin pool) · 2 = rompe pero tu pool lo castiga · 3 = casi no se juega
+        const grupo = !juega ? 3 : peor ? 0 : mine.length ? 2 : 1;
+        return { k, name: name(k), wr: +s.adj.toFixed(1), tier: TIERS[s.lvl], lvl: s.lvl, grupo, pop: s.pr + s.br, adj: s.adj,
+          contra: peor ? peor.lvl : 9, pick: false, vs: peor ? peor.c : null, dif: peor ? Math.round(peor.sc) : null, why: why.join(" · ") };
+      });
+      // rotos primero (tier), después el que le gana a tu campeón de mejor tier, después el más jugado/baneado
+      out.sort((x, y) => Math.min(x.grupo, 1) - Math.min(y.grupo, 1) || (x.grupo >= 2) - (y.grupo >= 2) || x.grupo - y.grupo ||
+        x.lvl - y.lvl || x.contra - y.contra || y.pop - x.pop || y.adj - x.adj);
+      // Con el 1er pick: el mejor S+ de los candidatos se sugiere pickearlo (uno solo, va al final)
+      const p = primero ? out.slice(0, n).find((x) => x.lvl === 0) : null;
+      const bans = out.filter((x) => x !== p).slice(0, p ? n - 1 : n);
+      if (p) Object.assign(p, { pick: true, vs: null, dif: null, why: `Tenés el 1er pick: mejor pickealo que banearlo · Tier S+ en ${ROLE_NAME[role]}` });
+      return (p ? [...bans, p] : bans).map(({ lvl, grupo, pop, adj, contra, ...x }) => x);
+    }
+
+    function laneGuide(d) {
+      const role = d.myRole;
+      const me = role && d.ally[role];
+      if (!me) return null;
+      const f = forecast(d);
+      const out = { role, me, rows: [] };
+      const add = (k, t) => t && out.rows.push([k, t]);
+      if (role === "jungle") {
+        const ej = d.enemy.jungle;
+        out.title = ej ? `${name(me)} vs ${name(ej)} (jungla)` : `${name(me)} en la jungla`;
+        if (ej) {
+          const m = matchupText(me, ej, "jungle");
+          const sc = (f.laneRows.find((x) => x.r === "jungle") || {}).sc ?? 0;
+          add("Tu duelo", `${sc >= 1 ? "Le ganás" : sc <= -1 ? "Te gana" : "Parejo"}. ${m && !m.flip ? frases(m.e.summary).slice(-1)[0] || "" : ""}`);
+        }
+        const bot = (r) => f.laneRows.find((x) => x.r === r);
+        const lineas = [["top", "Top"], ["mid", "Mid"], ["adc", "Bot"]].map(([r, n]) => {
+          const x = r === "adc" ? [bot("adc"), bot("support")].filter(Boolean) : [bot(r)].filter(Boolean);
+          if (!x.length) return null;
+          const sc = x.reduce((s, y) => s + y.sc, 0) / x.length;
+          const quien = x.map((y) => `${name(y.a)} vs ${name(y.b)}`).join(" y ");
+          return { r, n, sc, quien };
+        }).filter(Boolean);
+        const gana = lineas.filter((l) => l.sc >= 1).sort((a, b) => b.sc - a.sc);
+        const pierde = lineas.filter((l) => l.sc <= -1).sort((a, b) => a.sc - b.sc);
+        add("Ventaja", gana.map((l) => `${l.n} (${l.quien})`).join(" · ") || "ninguna línea clara");
+        add("Desventaja", pierde.map((l) => `${l.n} (${l.quien})`).join(" · ") || "ninguna línea clara");
+        if (gana[0]) add("Dónde ir", `Gankeá ${gana[0].n}: ganan la línea y con tu ayuda la rompen. Después rotá a ${pierde[0] ? pierde[0].n : "objetivos"}.`);
+        if (pierde[0]) add("Cubrí", `${pierde[0].n} va a sufrir: no la dejes caer antes del primer dragón; si te pide ayuda, contragankeá en vez de invadir.`);
+        return out;
+      }
+      const opp = d.enemy[role];
+      // En bot la línea es 2 contra 2: los dos rivales cuentan
+      out.rivals = role === "adc" || role === "support" ? [d.enemy.adc, d.enemy.support].filter(Boolean) : [opp].filter(Boolean);
+      out.title = out.rivals.length ? `${name(me)} vs ${out.rivals.map(name).join(" y ")}` : name(me);
+      if (!opp) return out;
+      const row = f.laneRows.find((x) => x.r === role);
+      const m = matchupText(me, opp, role);
+      const sc = row ? row.sc : 0;
+      out.verdict = sc >= 1 ? "ventaja tuya" : sc <= -1 ? "línea difícil" : "pareja";
+      if (m && !m.flip) {
+        const s = frases(m.e.summary);
+        add("La clave", s.slice(0, 2).join(" "));
+        const ad = frases(m.e.adapt);
+        const crit = ad.find((x) => /^Momento crítico/.test(x));
+        const evita = ad.find((x) => /^Evitá/.test(x));
+        const senal = ad.find((x) => /^Buenas señales/.test(x));
+        add("Cómo jugarla", ad.filter((x) => x !== crit && x !== evita && x !== senal).slice(0, 2).join(" "));
+        add("Momento crítico", crit && crit.replace(/^Momento crítico:\s*/, ""));
+        add("Evitá", evita && evita.replace(/^Evitá\s*/, ""));
+        add("Vas bien si", senal && senal.replace(/^Buenas señales:\s*/, ""));
+      } else if (m && m.flip) {
+        // El texto sale de la página del RIVAL ("hard" = a él le cuesta contra vos) y está escrito en segunda persona
+        // para él: no se copia (29-nov: decía "Sylas suele ganarte" con ventaja tuya y "tu 2da" por la de él).
+        const aEl = m.e.group === "hard" || m.e.group === "unfavorable";
+        add("La clave", `${name(opp)} ${aEl ? "la tiene difícil contra vos" : "suele ganarte esta línea"}.`);
+        for (const [k, t] of perfilLinea(me, out.rivals, d)) if (k !== "La clave") add(k, t);
+      } else for (const [k, t] of perfilLinea(me, out.rivals, d)) add(k, t);
+      const ej = d.enemy.jungle;
+      const aj = d.ally.jungle;
+      if (ej && role !== "jungle") add("Jungla", `Cuidá el río por ${name(ej)}${aj ? `; ${name(aj)} es tu jungla, pedile el gank cuando ${name(opp)} gaste sus habilidades` : ""}.`);
+      return out;
+    }
+
+    // Sin texto de WildRiftCore para el cruce: consejos por perfil (alcance, engage, escalado, poke)
+    function perfilLinea(me, rivals, d) {
+      const t = tag(me);
+      const rows = [];
+      if (!rivals.length) return rows;
+      const n = (ks) => ks.map(name).join(" y ");
+      const melee = rivals.filter((k) => tag(k).range === "M");
+      const entran = rivals.filter((k) => tag(k).engage >= 2 || tag(k).dive >= 2);
+      const tempranos = rivals.filter((k) => tag(k).scale === "E");
+      const sinEscape = rivals.filter((k) => tag(k).range === "R" && tag(k).dive === 0 && tag(k).engage === 0);
+      const clave = [];
+      if (t.range === "R" && melee.length) clave.push(`Tenés más alcance que ${n(melee)}: pegale cada vez que se acerque a los súbditos.`);
+      if (entran.length) clave.push(`${n(entran)} ${entran.length > 1 ? "entran" : "entra"} encima tuyo: ${t.cc >= 2 ? "guardá tu control para cuando salte" : "guardá tu escape para cuando salte"}.`);
+      if (!clave.length && t.poke >= 2) clave.push("Pokeá desde lejos cuando vayan a farmear.");
+      if (clave.length) rows.push(["La clave", clave.join(" ")]);
+      const como = [];
+      if (tempranos.length && t.scale !== "E") como.push(`${n(tempranos)} ${tempranos.length > 1 ? "pegan" : "pega"} fuerte temprano: ${t.range === "R" ? "pegale de lejos, pero " : ""}no aceptes peleas largas los primeros niveles. Desde el nivel 6 escalás mejor.`);
+      else if (t.scale === "E" && rivals.some((k) => tag(k).scale === "L")) como.push("Sos más fuerte temprano: buscá pelear ya y sacá ventaja antes de que escalen.");
+      if (sinEscape.length && (t.engage >= 2 || t.cc >= 2)) como.push(`${n(sinEscape)} no ${sinEscape.length > 1 ? "tienen" : "tiene"} escape: si le acertás tu control, muere.`);
+      if (d.myRole === "support" && d.ally.adc && t.peel >= 2) como.push(`Tu trabajo es cuidar a ${name(d.ally.adc)}.`);
+      if (como.length) rows.push(["Cómo jugarla", como.join(" ")]);
+      if (entran.length) rows.push(["Evitá", `pararte cerca de los arbustos sin visión: ${n(entran)} te ${entran.length > 1 ? "van" : "va"} a saltar.`]);
+      return rows;
+    }
+
+    // ---------- tu partida por fases: early (1-5), mid (6-14 min), late (15+) ----------
+    // Personal: qué hacés VOS según tu rol, tu línea, el escalado de los dos equipos y las amenazas.
+    function phasePlan(d) {
+      const role = d.myRole;
+      const me = role && d.ally[role];
+      if (!me) return null;
+      const f = forecast(d);
+      const keysA = Object.values(d.ally).filter(Boolean);
+      const keysE = Object.values(d.enemy).filter(Boolean);
+      if (!keysE.length) return null;
+      const A = teamProfile(keysA);
+      const E = teamProfile(keysE);
+      const t = tag(me);
+      const dLate = A.late / keysA.length - E.late / keysE.length;
+      const row = f.laneRows.find((x) => x.r === role);
+      const sc = row ? row.sc : 0;
+      const n = (k) => name(k);
+      const peor = [...keysE].sort((a, b) => tag(b).dive + tag(b).engage - (tag(a).dive + tag(a).engage))[0];
+      const carryE = keysE.filter((k) => tag(k).scale === "L").sort((a, b) => (stat(b, mainRole(b))?.adj || 50) - (stat(a, mainRole(a))?.adj || 50))[0] || d.enemy.adc || d.enemy.mid;
+      const ganan = f.laneRows.filter((x) => x.r !== role && x.sc >= 1).map((x) => ROLE_NAME[x.r]);
+      const early =
+        role === "jungle"
+          ? `Arrancá del lado de ${ganan[0] || "tu mejor línea"} y buscá el primer gank antes del minuto 3. Controlá al jungla rival por el lado donde tus líneas tienen prioridad.`
+          : sc >= 1
+            ? `Ganás la línea: ${t.poke >= 2 ? "pokeá" : "pegale"} cuando vaya a farmear y empujá para tener prioridad. Con prioridad, acompañá a tu jungla al primer ${role === "top" ? "Heraldo" : "dragón"}.`
+            : sc <= -1
+              ? `Línea difícil: farmeá bajo torre, no cambies golpes sin tu jungla y pedí visión en el río. Tu objetivo es llegar parejo al nivel 5.`
+              : `Línea pareja: ganá la prioridad de la wave y pelea solo cuando ${n(d.enemy[role] || me)} gaste sus habilidades.`;
+      const rota = { mid: "Con tu ulti (nivel 5) rotá a la línea donde haya ventaja y llegá primero al río para cada dragón.",
+        top: "Presioná la línea de Barón y aprovechá el Heraldo: si el rival se va de la línea, tomá la torre.",
+        jungle: "Jugá alrededor de los dragones y el Heraldo: ganá cada objetivo que tu línea con ventaja te deje.",
+        adc: "Después de la primera torre, agrupate en mid con tu soporte y farmeá las waves laterales seguras.",
+        support: "Poné visión en el río y la jungla rival antes de cada dragón; acompañá a quien vaya a rotar." }[role];
+      // El escalado es del EQUIPO (30-nov: decía "Escalás mejor" con Ahri vs Vladimir, que escala más que vos)
+      const rivalL = role !== "jungle" && d.enemy[role] && tag(d.enemy[role]).scale === "L" && t.scale !== "L" ? d.enemy[role] : null;
+      const ojoRival = rivalL ? ` Ojo: ${n(rivalL)} escala más que vos, no le regales oro en la línea.` : "";
+      const ritmo = dLate >= 0.35 ? `Tu equipo escala mejor: no fuercen peleas parejas, farmeá y llegá a tus ítems.${ojoRival}`
+        : dLate <= -0.35 ? "El rival escala mejor: esta es tu ventana, forzá objetivos antes del Barón (11:00)."
+        : `Escalado parejo: gana el que llegue primero a los objetivos.${ojoRival}`;
+      const ofensivo = t.front >= 2 || t.engage >= 2 || t.dive >= 2;
+      const late = ofensivo
+        ? `En las peleas ${t.engage >= 2 ? "iniciá" : "entrá"} sobre ${n(carryE)}, su carry, cuando hayan gastado su control.`
+        : `En las peleas pegá desde atrás y no te adelantes: ${n(peor)} te va a buscar, guardá tu escape para él.`;
+      return { early, mid: `${rota} ${ritmo}`, late: `${late} ${t.scale === "L" ? "Sos de los que más escalan: tu equipo juega para vos." : ""}`.trim() };
+    }
+
     // ---------- plan de juego ----------
     // Lista de consejos en HTML corto (<b>…</b>; los nombres van escapados)
     function gamePlan(d, f) {
@@ -449,17 +816,7 @@
       const tips = [];
 
       // 1) Win condition según el estilo de la composición
-      const style = (p, n) => {
-        const per = (v) => v / n;
-        const scores = {
-          teamfight: per(p.engage) + per(p.cc) * 0.6,
-          poke: per(p.poke) * 1.3,
-          pick: per(p.dive) * 1.1,
-          protect: per(p.peel) * 1.1,
-        };
-        return Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
-      };
-      const myStyle = style(ap, keysA.length);
+      const myStyle = teamStyle(ap, keysA.length);
       const carriesA = keysA.filter((k) => tag(k).scale === "L" && (tag(k).range === "R" || tag(k).dmg !== "AD"));
       const mainCarry = carriesA.sort((a, b) => (stat(b, mainRole(b))?.adj || 50) - (stat(a, mainRole(a))?.adj || 50))[0] || d.ally.adc || d.ally.mid;
       const WC = {
@@ -474,9 +831,9 @@
       const lateA = ap.late / keysA.length;
       const lateE = ep.late / keysE.length;
       if (lateA - lateE >= 0.35)
-        tips.push(`<b>Escalás mejor que el rival.</b> Aguantá el early, farmeá y evitá peleas parejas antes de tener 2-3 ítems. Cediles algún dragón temprano antes que pelear en desventaja.`);
+        tips.push(`<b>Tu equipo escala mejor que el rival.</b> Aguanten el early, farmeá y evitá peleas parejas hasta tener tus primeros ítems. Cediles algún dragón temprano antes que pelear en desventaja.`);
       else if (lateE - lateA >= 0.35)
-        tips.push(`<b>El rival escala mejor.</b> Tu ventana es el early y el mid game: invadí, peleá los primeros dragones y el Heraldo, y cerrá la partida antes del minuto 15-18.`);
+        tips.push(`<b>El rival escala mejor.</b> Tu ventana es el early y el mid game: invadí, peleá los primeros dragones y el Heraldo, y cerrá la partida antes del ancestral (19:00).`);
       else tips.push(`<b>Escalado parejo.</b> La partida se decide por objetivos: priorizá los dragones y llegá primero a las peleas con la visión puesta.`);
 
       // 3) Líneas: dónde jugar
@@ -544,14 +901,236 @@
       return scored.sort((a, b) => a[0] - b[0] || banRate(b[1].key) - banRate(a[1].key)).map((x) => x[1]);
     }
 
+    // ---------- runas: la página recomendada (WildRiftCore) adaptada a esta partida ----------
+    // RUNES = window.WR_RUNES (catálogo y lugar de cada ícono). cur = lo que tenés puesto
+    // (WRReader.readRunes), o null. Devuelve la página sugerida, los motivos y qué tocar.
+    function runeIndex(RUNES) {
+      const ix = {};
+      RUNES.keystones.forEach(([k, n], i) => (ix[k] = { k, name: n, key: true, i }));
+      RUNES.branches.forEach((b, bi) => b.rows.forEach((row, r) => row.forEach(([k, n], i) => (ix[k] = { k, name: n, branch: b.k, bi, row: r, i, n: row.length }))));
+      return ix;
+    }
+    // Situaciones de WildRiftCore ("Contra control de masas", ...) según el equipo rival
+    function runeSituation(ctx, d) {
+      const E = Object.values(d.enemy).filter(Boolean);
+      if (!E.length) return null;
+      const lista = (ks) => ks.slice(0, 3).map(name).join(", ");
+      const c = ctx.toLowerCase();
+      if (/control/.test(c)) {
+        const cc = E.filter((k) => tag(k).cc >= 2);
+        return cc.length >= 3 ? `tienen mucho control (${lista(cc)}): más tenacidad` : null;
+      }
+      if (/burst|asesin|explosi/.test(c)) {
+        const b = E.filter((k) => tag(k).dive >= 3);
+        return b.length >= 2 ? `tienen mucho daño explosivo que te salta encima (${lista(b)})` : null;
+      }
+      if (/tanque|frontline/.test(c)) {
+        const t = E.filter((k) => tag(k).front >= 2);
+        return t.length >= 2 ? `tienen varios tanques (${lista(t)})` : null;
+      }
+      if (/poke/.test(c)) {
+        const p = E.filter((k) => tag(k).poke >= 2);
+        return p.length >= 3 ? `te van a pokear mucho (${lista(p)})` : null;
+      }
+      if (/\bap\b|mágic|magic/.test(c)) {
+        const ap = E.filter((k) => tag(k).dmg === "AP");
+        return ap.length >= 3 ? `casi todo su daño es mágico (${lista(ap)})` : null;
+      }
+      if (/\bad\b|físic|fisic/.test(c)) {
+        const ad = E.filter((k) => tag(k).dmg === "AD");
+        return ad.length >= 4 ? `casi todo su daño es físico (${lista(ad)})` : null;
+      }
+      if (/melee|cuerpo/.test(c)) {
+        const m = E.filter((k) => tag(k).range === "M");
+        return m.length >= 4 ? `casi todos pelean cuerpo a cuerpo (${lista(m)})` : null;
+      }
+      return null;
+    }
+    function runePlan(d, RUNES, cur) {
+      const me = d.myRole && d.ally[d.myRole];
+      const b = me && D.builds?.[me];
+      if (!b || !RUNES) return null;
+      const ix = runeIndex(RUNES);
+      const al = (k) => (RUNES.aliases || {})[k] || k;
+      const val = (k, clave) => (ix[al(k)] && !!ix[al(k)].key === clave ? al(k) : null); // las que el juego no tiene: null
+      const page = { keystone: val(b.keystone, true), runes: b.runes.slice(0, 3).map((k) => val(k, false)), secRune: val(b.runes[3], false) };
+      const pr = page.runes.filter(Boolean);
+      if (!page.keystone || !pr.length) return null;
+      // las 3 primeras tienen que ser de una misma rama, una por fila
+      if (pr.some((k) => ix[k].branch !== ix[pr[0]].branch)) return null;
+      const motivos = {}; // runa -> por qué cambia respecto de la base
+      for (const s of b.sit || []) {
+        const por = runeSituation(s.ctx, d);
+        const tk = val(s.to, false);
+        const to = tk && ix[tk];
+        if (!por || !to || page.runes.includes(tk) || page.secRune === tk) continue;
+        // reemplaza a la runa "from" o a la que ocupa la misma fila de la misma rama
+        const mismo = (k) => k && (k === al(s.from) || (ix[k].branch === to.branch && ix[k].row === to.row));
+        const i = page.runes.findIndex(mismo);
+        if (i >= 0 && ix[pr[0]].branch === to.branch) page.runes[i] = tk;
+        else if (page.secRune && ix[page.secRune].branch === to.branch && mismo(page.secRune)) page.secRune = tk;
+        else continue;
+        motivos[tk] = `${s.ctx}: ${por}.`;
+      }
+      page.primary = ix[pr[0]].branch;
+      page.secondary = page.secRune ? ix[page.secRune].branch : null;
+      const out = { page, motivos, cambios: [], ok: false, name: (k) => ix[k]?.name || k };
+      if (!cur || !cur.keystone) return out;
+
+      // Qué tocar, en el orden en que conviene hacerlo. Si la rama cambia, primero la rama:
+      // las runas de esa rama aparecen recién después de elegirla.
+      const S = RUNES.layout;
+      const kx = (i) => S.keystones.x0 + (i * (S.keystones.x1 - S.keystones.x0)) / (RUNES.keystones.length - 1);
+      const runeXY = (side, k) => ({ x: S.runeX[side][ix[k].n][ix[k].i], y: S.rowY[ix[k].row] });
+      const add = (k, tipo, pos) => out.cambios.push({ k, tipo, ...pos });
+      if (cur.keystone !== page.keystone) add(page.keystone, "clave", { x: kx(ix[page.keystone].i), y: S.keystones.y });
+      if (cur.primary !== page.primary) {
+        const bi = RUNES.branches.findIndex((x) => x.k === page.primary);
+        add(page.primary, "rama", { x: S.branchX.primary[bi], y: S.branchY });
+      } else page.runes.forEach((k) => k && !cur.runes.includes(k) && add(k, "runa", runeXY("primary", k)));
+      if (!page.secondary) {
+        // sin dato de la secundaria: no se toca
+      } else if (cur.secondary !== page.secondary) {
+        const bi = RUNES.branches.findIndex((x) => x.k === page.secondary);
+        add(page.secondary, "rama2", { x: S.branchX.secondary[bi], y: S.branchY });
+      } else if (cur.secRune !== page.secRune) add(page.secRune, "runa", runeXY("secondary", page.secRune));
+      out.ok = !out.cambios.length;
+      return out;
+    }
+
+    // ---------- runas: 5 páginas para el panel (desde que elegís campeón hasta el final de la preparación) ----------
+    // wd = la de Wild Draft (WildRiftCore adaptada a la partida), pop = la de wr-meta para tu línea (POP = window.WR_RUNAS_POP),
+    // linea = contra tu rival de línea, equipo = para tu equipo, rival = contra el equipo rival. Cada una es la base de
+    // WildRiftCore con 1 cambio como mucho (2 en la de Wild Draft), y cada cambio dice por qué. Si no hay motivo, queda la base.
+    function runePages(d, RUNES, POP) {
+      const rol = d.myRole, me = rol && d.ally[rol];
+      if (!me || !RUNES) return null;
+      const ix = runeIndex(RUNES);
+      const al = (k) => (RUNES.aliases || {})[k] || k;
+      const norm = (p) => {
+        if (!p) return null;
+        const ks = al(p.keystone), rs = (p.runes || []).slice(0, 3).map(al), sr = p.secRune ? al(p.secRune) : null;
+        if (!ix[ks]?.key || rs.length < 3 || rs.some((k) => !ix[k] || ix[k].key)) return null;
+        if (rs.some((k) => ix[k].branch !== ix[rs[0]].branch)) return null;
+        const sec = sr && ix[sr] && !ix[sr].key && ix[sr].branch !== ix[rs[0]].branch ? sr : null;
+        return { keystone: ks, primary: ix[rs[0]].branch, runes: rs, secondary: sec ? ix[sec].branch : null, secRune: sec };
+      };
+      const b = D.builds?.[me];
+      const base = norm(b && { keystone: b.keystone, runes: b.runes.slice(0, 3), secRune: b.runes[3] });
+      const pop = norm(POP?.campeones?.[me]?.[rol]);
+      const raiz = base || pop;
+      if (!raiz) return null;
+      const copia = (p) => ({ ...p, runes: [...p.runes] });
+      // Pone la runa k en la página sin romperla: clave por clave; de la rama principal, en su fila; si no, como secundaria
+      function poner(p, k) {
+        const r = ix[k];
+        if (!r) return false;
+        if (r.key) { if (p.keystone === k) return false; p.keystone = k; return true; }
+        if (p.runes.includes(k) || p.secRune === k) return false;
+        if (r.branch === p.primary) {
+          const i = p.runes.findIndex((x) => ix[x].row === r.row);
+          if (i < 0) return false;
+          p.runes[i] = k;
+          return true;
+        }
+        p.secRune = k;
+        p.secondary = r.branch;
+        return true;
+      }
+      const T = tag(me);
+      const lista = (ks) => ks.slice(0, 3).map(name).join(", ");
+      const E = Object.values(d.enemy).filter(Boolean);
+      const A = Object.entries(d.ally).filter(([r, k]) => k && r !== rol).map(([, k]) => k);
+      // "daño" = no es tanque ni encantador (a un encantador no le sirve Derribar ni Golpe bajo)
+      const dañoMio = T.front < 2 && !(rol === "support" && T.peel >= 2);
+      // Cada regla da sus candidatos en orden; la página toma el primero que se puede poner. Si ya viene en la base,
+      // también vale (se dice que ya está) y no se busca otro.
+
+      // Contra tu rival de línea (soporte y ADC: el ADC y el soporte rivales; jungla: el jungla rival)
+      const rivales = (rol === "support" || rol === "adc" ? [d.enemy.adc, d.enemy.support] : [d.enemy[rol]]).filter(Boolean);
+      function reglaLinea() {
+        const c = [];
+        for (const o of rivales) {
+          const t = tag(o), n = name(o);
+          if (t.dive >= 3) c.push({ k: "boneplating", por: `${n} te entra con daño explosivo` });
+          if (t.poke >= 2 && t.range === "R" && T.range === "M") c.push({ k: "secondwind", por: `${n} te pokea desde lejos y vos sos cuerpo a cuerpo` });
+          if (t.dmg === "AP" && t.poke >= 2) c.push({ k: "nullifyingorb", por: `el daño de ${n} es mágico y de lejos` });
+          if (t.front >= 2 && dañoMio) c.push({ k: "cutdown", por: `${n} es tanque: más daño a mucha vida` });
+        }
+        const o = rivales[0];
+        if (o && rol !== "jungle") {
+          const sc = lane(me, o, rol).score;
+          if (sc != null && sc <= -3) c.push({ k: "secondwind", por: `la línea contra ${name(o)} es difícil: aguantás más` });
+        }
+        return c;
+      }
+      // Para tu equipo
+      function reglaEquipo() {
+        if (!A.length) return [];
+        const c = [];
+        const suma = (f) => A.reduce((s, k) => s + tag(k)[f], 0);
+        const cc = A.filter((k) => tag(k).cc >= 2);
+        if (rol === "support" && T.peel >= 2) c.push({ k: "revitalize", por: d.ally.adc ? `tus curas y escudos sobre ${name(d.ally.adc)} rinden más` : "tus curas y escudos rinden más" });
+        if (suma("front") <= 2 && T.front >= 1) c.push({ k: "overgrowth", por: "a tu equipo le falta frontline: aguantás vos" });
+        if (cc.length >= 3 && dañoMio) c.push({ k: "cheapshot", por: `tu equipo tiene mucho control (${lista(cc)}): daño extra a los inmovilizados` });
+        if (suma("poke") >= 6 && T.poke >= 1) c.push({ k: "scorch", por: "tu equipo pelea de lejos: más daño con cada habilidad" });
+        return c;
+      }
+      // Contra el equipo rival: las situaciones de WildRiftCore primero; después, el perfil del rival
+      function reglaRival() {
+        const c = [];
+        for (const s of b?.sit || []) {
+          const por = runeSituation(s.ctx, d);
+          if (por && ix[al(s.to)]) c.push({ k: al(s.to), por });
+        }
+        if (!E.length) return c;
+        const f = (fn) => E.filter((k) => fn(tag(k)));
+        const cc = f((t) => t.cc >= 2), ap = f((t) => t.dmg === "AP"), tq = f((t) => t.front >= 2), dv = f((t) => t.dive >= 3);
+        if (cc.length >= 3) c.push({ k: "perseverance", por: `tienen mucho control (${lista(cc)})` });
+        if (ap.length >= 3) c.push({ k: "nullifyingorb", por: `casi todo su daño es mágico (${lista(ap)})` });
+        if (tq.length >= 2 && dañoMio) c.push({ k: "cutdown", por: `tienen varios tanques (${lista(tq)})` });
+        if (dv.length >= 2) c.push({ k: "boneplating", por: `te saltan encima (${lista(dv)})` });
+        return c;
+      }
+      const tiene = (p, k) => p.keystone === k || p.runes.includes(k) || p.secRune === k;
+      const armar = (k, titulo, grupos, max) => {
+        const p = copia(raiz), cambios = [];
+        for (const g of grupos) {
+          if (cambios.filter((c) => !c.ya).length >= max) break;
+          for (const r of g) {
+            if (!ix[r.k]) continue;
+            // ya la puso otro motivo de esta página: el grupo queda cubierto sin repetirla
+            if (cambios.some((c) => c.k === r.k)) break;
+            if (tiene(p, r.k)) { cambios.push({ ...r, ya: true }); break; }
+            const antes = copia(p);
+            // un cambio no pisa otro anterior de la misma página
+            if (poner(p, r.k) && cambios.every((c) => tiene(p, c.k))) { cambios.push(r); break; }
+            Object.assign(p, antes);
+          }
+        }
+        return { k, titulo, page: p, cambios };
+      };
+      const rl = reglaLinea(), re = reglaEquipo(), rr = reglaRival();
+      const out = [armar("wd", "Recomendada por Wild Draft", [rr, rl, re], 2)];
+      if (pop) out.push({ k: "pop", titulo: "Populares", page: pop, cambios: [] });
+      out.push(armar("linea", rivales.length ? `Para tu línea · vs ${rivales.map(name).join(" y ")}` : "Para tu línea", [rl], 1));
+      out.push(armar("equipo", "Para jugar en equipo", [re], 1));
+      out.push(armar("rival", "Contra el equipo rival", [rr], 1));
+      const nombres = {};
+      for (const p of out) for (const k of [p.page.keystone, ...p.page.runes, p.page.secRune]) if (k) nombres[k] = ix[k].name;
+      for (const br of RUNES.branches) nombres[br.k] = br.name;
+      return { paginas: out, base: raiz, nombres, deBase: !!base };
+    }
+
     return {
+      runePlan, runeIndex, runePages,
       D, CH, ROLES, ROLE_KEYS, ROLE_NAME, TIERS, PICK_SEQ,
       setRank: (r) => void (rank = String(r)),
       getRank: () => rank,
-      tag, name, stat, esc, fmt, normq, emptyTeam, emptyDraft,
+      tag, name, stat, esc, fmt, normq, emptyTeam, emptyDraft, teclas, limpiar,
       lane, supVsAdc, laneEstimate, blindRisk,
       synergy, pairProfile, pairWeight, synergyList, opponents, mainRole,
-      used, pickNo, draftTurn, teamProfile, recommend, compPenalty, forecast, gamePlan, suggest, guessRoles,
+      used, pickNo, draftTurn, teamProfile, teamStyle, compAnalysis, laneGuide, phasePlan, recommend, draftPicks, banPicks, compPenalty, forecast, gamePlan, suggest, guessRoles,
     };
   }
 
