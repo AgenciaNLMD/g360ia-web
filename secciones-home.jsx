@@ -178,12 +178,11 @@ function Hero() {
             con <em>Inteligencia Artificial</em>
           </h1>
           <p className="g-hero-lead">
-            Hacemos tres cosas: resolvemos a medida lo que tu negocio necesita, publicamos
-            software de gestión listo para usar, y le pagamos comisión a quien lo venda.
-            Elegí por dónde empezar.
+            Hacemos dos cosas: resolvemos a medida lo que tu negocio necesita y desarrollamos
+            software y aplicaciones listos para usar. Elegí por dónde empezar.
           </p>
           <div className="g-hero-ctas">
-            <a className="g-btn g-btn--primario g-btn--grande" href="#puertas">
+            <a className="g-btn g-btn--primario g-btn--grande" href="#servicios">
               Ver por dónde empezar <Flecha />
             </a>
             <a className="g-btn g-btn--fantasma g-btn--grande" href="/software">
@@ -210,14 +209,14 @@ function Hero() {
 /* ===========================================================================
    CIFRAS
    Cuatro números y nada más. Van pegados al hero porque es donde alguien
-   decide si el sitio le habla a él: resumen las tres patas del negocio antes
+   decide si el sitio le habla a él: resumen el negocio antes
    de que tenga que leer una sección entera para descubrirlas.
    =========================================================================== */
 const CIFRAS = [
   { n: '+24', t: 'empresas acompañadas en Argentina y LATAM' },
   { n: '10',  t: 'servicios que se integran entre sí' },
   { n: '4',   t: 'softwares propios: veterinarias, gastronomía, logística y juegos' },
-  { n: '12', t: 'meses con la comisión garantizada por cada cliente que traiga un vendedor' },
+  { n: '$0',  t: 'el diagnóstico inicial, sin compromiso' },
 ];
 
 function Cifras() {
