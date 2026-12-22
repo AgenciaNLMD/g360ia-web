@@ -318,8 +318,38 @@ function handleContact(req, res, ip) {
   });
 }
 
+// --- Estado de los sitios de los productos (GET /api/estado) ---
+// Caído = respondió 5xx. Un timeout o un error de red NO cuentan: pueden ser de
+// este contenedor, y desviar los enlaces de un sitio sano sería peor.
+const SITIOS = ['vet360ia.online', 'carta360ia.online', 'ruteapp.site', 'wilddraft.online'];
+const ESTADO_TTL = 60_000;
+let estado = { vence: 0, caidos: [] };
+let consulta = null;
+
+async function estaCaido(host) {
+  try {
+    const r = await fetch(`https://${host}/`, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    await r.body?.cancel();
+    return r.status >= 500;
+  } catch {
+    return false;
+  }
+}
+
+async function handleEstado(res) {
+  if (Date.now() > estado.vence) {
+    // Una sola ronda aunque entren muchos visitantes a la vez.
+    consulta ??= Promise.all(SITIOS.map(estaCaido))
+      .then((r) => { estado = { vence: Date.now() + ESTADO_TTL, caidos: SITIOS.filter((_, i) => r[i]) }; })
+      .finally(() => { consulta = null; });
+    await consulta;
+  }
+  sendJson(res, 200, { caidos: estado.caidos });
+}
+
 const server = http.createServer((req, res) => {
   const path = (req.url || '').split('?')[0];
+  if (req.method === 'GET' && path === '/api/estado') return handleEstado(res);
   if (req.method !== 'POST' || (path !== '/api/chat' && path !== '/api/contact')) {
     return sendJson(res, 404, { error: 'not_found' });
   }

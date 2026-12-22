@@ -37,8 +37,15 @@ const legal = Object.fromEntries(
     .map((f) => ['legal/' + f.replace('.html', ''), resolve(root, 'legal', f)])
 )
 
+/* Todas las páginas llevan estado-sitios.js: si un producto está caído, sus
+   enlaces pasan a WhatsApp. Se inyecta acá para no copiarlo en cada HTML. */
+const estadoSitios = {
+  name: 'estado-sitios',
+  transformIndexHtml: () => [{ tag: 'script', attrs: { src: '/estado-sitios.js', defer: true }, injectTo: 'body' }],
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), estadoSitios],
   build: {
     outDir: 'dist',
     rollupOptions: {

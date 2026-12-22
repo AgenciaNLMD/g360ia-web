@@ -466,3 +466,6 @@ pasó de «router de tres puertas» a: hero → cifras → servicios → softwar
   pase a producción en Google Play, cambiarla en `aplicaciones/index.html` y en `software/index.html`.
 - `aplicaciones/index.html` es otra copia de la barra del sistema claro (Regla 7).
 - Las capturas de Gym no muestran peso ni datos corporales, a propósito: son datos personales.
+- **Si un producto responde 5xx, sus enlaces pasan solos a WhatsApp**: `chat-api` lo consulta
+  (`GET /api/estado`, caché de un minuto) y `public/estado-sitios.js` cambia los enlaces. El HTML
+  conserva siempre el enlace real. Producto nuevo: sumarlo a `SITIOS` y a `NOMBRES`.
