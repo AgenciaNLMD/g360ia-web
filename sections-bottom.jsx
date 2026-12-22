@@ -99,6 +99,7 @@ function Footer() {
             <ul>
               <li><a href="/servicios">Servicios</a></li>
               <li><a href="/software">Software propio</a></li>
+              <li><a href="/aplicaciones">Aplicaciones móviles</a></li>
               <li><a href="/blog/">Blog</a></li>
             </ul>
           </div>
@@ -110,6 +111,9 @@ function Footer() {
                   Vet 360iA · Veterinarias
                 </a>
               </li>
+              <li><a href="https://carta360ia.online" target="_blank" rel="noopener">Carta 360iA · Gastronomía</a></li>
+              <li><a href="https://ruteapp.site" target="_blank" rel="noopener">Ruteapp · Logística</a></li>
+              <li><a href="https://wilddraft.online" target="_blank" rel="noopener">Wild Draft · Wild Rift</a></li>
               <li><a href="/software">Ver el catálogo</a></li>
             </ul>
           </div>

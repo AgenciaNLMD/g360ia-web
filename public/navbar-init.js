@@ -25,6 +25,7 @@
      como otra cosa. */
   const SECCIONES = [
     { label: 'Software propio',       href: '/software' },
+    { label: 'Aplicaciones móviles',  href: '/aplicaciones' },
   ];
 
   /* ─────────── HTML ─────────── */
@@ -52,6 +53,7 @@
 
       <div class="svc-nav-right">
         <a href="/software" class="svc-nav-seccion">Software</a>
+        <a href="/aplicaciones" class="svc-nav-seccion">Aplicaciones</a>
 
         <div class="svc-services-wrap">
           <button class="svc-services-btn" id="svc-services-btn" aria-expanded="false">

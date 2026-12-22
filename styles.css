@@ -3642,6 +3642,10 @@ a.g-card:hover {
 .g-card-mas svg { width: 12px; height: 12px; transition: translate .2s ease; }
 a.g-card:hover .g-card-mas svg { translate: 4px 0; }
 
+/* Tarjeta con captura arriba (catálogo de /software). */
+.g-card > .g-marco { width: 100%; margin-bottom: 20px; box-shadow: none; }
+.g-card > .g-marco img { aspect-ratio: 16 / 9; object-fit: cover; object-position: left top; }
+
 /* La tarjeta destacada de las tres puertas. */
 .g-card--puerta { padding: 34px 30px 30px; }
 .g-card--puerta .g-card-ico { width: 54px; height: 54px; border-radius: 14px; }

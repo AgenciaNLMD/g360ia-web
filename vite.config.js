@@ -27,6 +27,9 @@ const software = Object.fromEntries(
     .map((f) => ['software/' + f.replace('.html', ''), resolve(root, 'software', f)])
 )
 
+/* Aplicaciones móviles: una sola página, /aplicaciones */
+const aplicaciones = { 'aplicaciones/index': resolve(root, 'aplicaciones', 'index.html') }
+
 /* Legales: cada .html entra al build y sale en dist/legal/ */
 const legal = Object.fromEntries(
   readdirSync(resolve(root, 'legal'))
@@ -57,6 +60,7 @@ export default defineConfig({
 
         ...servicios,
         ...software,
+        ...aplicaciones,
         ...blog,
         ...legal,
       },

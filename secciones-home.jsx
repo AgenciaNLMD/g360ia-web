@@ -75,6 +75,7 @@ function useRevelar() {
 const ENLACES = [
   { texto: 'Servicios',  href: '/servicios' },
   { texto: 'Software',   href: '/software' },
+  { texto: 'Aplicaciones', href: '/aplicaciones' },
   { texto: 'Blog',       href: '/blog/' },
 ];
 
@@ -215,7 +216,7 @@ function Hero() {
 const CIFRAS = [
   { n: '+24', t: 'empresas acompañadas en Argentina y LATAM' },
   { n: '10',  t: 'servicios que se integran entre sí' },
-  { n: '1',   t: 'software propio publicado, y las verticales que vienen' },
+  { n: '4',   t: 'softwares propios: veterinarias, gastronomía, logística y juegos' },
   { n: '12', t: 'meses con la comisión garantizada por cada cliente que traiga un vendedor' },
 ];
 
@@ -303,8 +304,9 @@ function Software() {
             </p>
             <ul className="g-lista">
               <li><strong>Vet 360iA</strong>, para veterinarias: agenda, historia clínica, facturación, inventario y un bot de WhatsApp que atiende solo</li>
-              <li>Se usa desde el navegador, <strong>sin instalar nada</strong> y sin servidor que comprar</li>
-              <li><strong>Sin permanencia:</strong> cuota mensual o anual, y el anual sale diez meses</li>
+              <li><strong>Carta 360iA</strong>, para bares y restaurantes, y <strong>Ruteapp</strong>, para pedir camiones y fletes</li>
+              <li>Se usan desde el navegador, <strong>sin instalar nada</strong> y sin servidor que comprar</li>
+              <li><strong>Vet 360iA, sin permanencia:</strong> cuota mensual o anual, y el anual sale diez meses</li>
             </ul>
             <div className="g-hero-ctas" style={{ marginTop: 28 }}>
               <a className="g-btn g-btn--primario" href="https://vet360ia.online"

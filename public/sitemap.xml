@@ -96,7 +96,15 @@
   <!-- Software propio -->
   <url>
     <loc>https://g360ia.com.ar/software</loc>
-    <lastmod>2026-09-16</lastmod>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Aplicaciones móviles -->
+  <url>
+    <loc>https://g360ia.com.ar/aplicaciones</loc>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -109,9 +117,37 @@
   <!-- Blog -->
   <url>
     <loc>https://g360ia.com.ar/blog</loc>
-    <lastmod>2026-06-17</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+  </url>
+
+  <url>
+    <loc>https://g360ia.com.ar/blog/publicar-app-google-play</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://g360ia.com.ar/blog/plataforma-logistica-pedir-camiones</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://g360ia.com.ar/blog/app-gimnasio-calorias-rutinas</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://g360ia.com.ar/blog/app-android-burbuja-ocr-ia</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
 
   <url>

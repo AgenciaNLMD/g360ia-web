@@ -455,3 +455,14 @@ pasó de «router de tres puertas» a: hero → cifras → servicios → softwar
 - Los legales (`/legal`) quedaron solo de G360iA: servicios, software por suscripción, uso del sitio y
   una cláusula de no responsabilidad por enlaces y software de terceros (términos v2.0, punto 7).
   `public/portfolio_pablo_montenegro.html` sigue listando Devaffi como proyecto personal, a propósito.
+
+## Regla 11 — `/aplicaciones` y el catálogo de `/software` (22-dic-2026)
+
+- `/software` lista todos los sistemas desarrollados (sección `#catalogo`); `/aplicaciones`, las
+  apps móviles y el servicio de publicación en Google Play. `/app` y `/apps` hacen 301 a `/aplicaciones`.
+- Cada producto se enlaza a su propio sitio. En el JSON-LD sólo van los que se pueden usar:
+  Gym (uso privado) y el sistema municipal se muestran en pantalla, sin marcado de producto.
+- La etiqueta de cada app dice su estado real (prueba cerrada, Beta, disponible). Cuando una
+  pase a producción en Google Play, cambiarla en `aplicaciones/index.html` y en `software/index.html`.
+- `aplicaciones/index.html` es otra copia de la barra del sistema claro (Regla 7).
+- Las capturas de Gym no muestran peso ni datos corporales, a propósito: son datos personales.
